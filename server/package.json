@@ -1,6 +1,6 @@
 {
   "name": "app-catalogo-server",
-  "version": "3.0.0",
+  "version": "4.0.0",
   "private": true,
   "main": "index.js",
   "scripts": {

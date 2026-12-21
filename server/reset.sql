@@ -1,4 +1,4 @@
--- ATTENZIONE: cancella TUTTI i dati (oggetti, tag, luoghi, classificazioni) e ricrea lo schema pulito.
+-- ATTENZIONE: cancella TUTTI i dati (oggetti, tag, luoghi, classificazioni) e ricrea lo schema v4.
 DROP TABLE IF EXISTS item_tags CASCADE;
 DROP TABLE IF EXISTS items CASCADE;
 DROP TABLE IF EXISTS locations CASCADE;
@@ -32,6 +32,13 @@ CREATE TABLE items (
   needs_check BOOLEAN NOT NULL DEFAULT FALSE,
   action_text TEXT DEFAULT '',
   check_date DATE,
+  expiry_date DATE,
+  warranty_until DATE,
+  receipt_ref TEXT DEFAULT '',
+  attachments JSONB NOT NULL DEFAULT '[]'::jsonb,
+  barcode TEXT DEFAULT '',
+  internal_barcode TEXT DEFAULT '',
+  photos JSONB NOT NULL DEFAULT '[]'::jsonb,
   image_data TEXT,
   created_at TIMESTAMPTZ DEFAULT now()
 );
@@ -43,7 +50,7 @@ CREATE TABLE item_tags (
 );
 
 CREATE INDEX idx_items_search ON items
-USING GIN (to_tsvector('italian', coalesce(item_type,'') || ' ' || coalesce(description,'') || ' ' || coalesce(notes,'') || ' ' || coalesce(action_text,'')));
+USING GIN (to_tsvector('italian', coalesce(item_type,'') || ' ' || coalesce(description,'') || ' ' || coalesce(notes,'') || ' ' || coalesce(action_text,'') || ' ' || coalesce(barcode,'')));
 
 INSERT INTO categories (name, parent_id, level) VALUES
   ('Presepe', NULL, 1),

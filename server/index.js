@@ -19,7 +19,7 @@ const pool = new Pool({
 });
 
 app.use(cors());
-app.use(express.json({ limit: '8mb' }));
+app.use(express.json({ limit: '25mb' }));
 
 app.use('/api', (req, res, next) => {
   if (!APP_PIN) return next();
@@ -60,18 +60,30 @@ async function ensureSchema() {
       needs_check BOOLEAN NOT NULL DEFAULT FALSE,
       action_text TEXT DEFAULT '',
       check_date DATE,
+      expiry_date DATE,
+      warranty_until DATE,
+      receipt_ref TEXT DEFAULT '',
+      attachments JSONB NOT NULL DEFAULT '[]'::jsonb,
+      barcode TEXT DEFAULT '',
+      internal_barcode TEXT DEFAULT '',
+      photos JSONB NOT NULL DEFAULT '[]'::jsonb,
       image_data TEXT,
       created_at TIMESTAMPTZ DEFAULT now()
     );
+
+    ALTER TABLE items ADD COLUMN IF NOT EXISTS expiry_date DATE;
+    ALTER TABLE items ADD COLUMN IF NOT EXISTS warranty_until DATE;
+    ALTER TABLE items ADD COLUMN IF NOT EXISTS receipt_ref TEXT DEFAULT '';
+    ALTER TABLE items ADD COLUMN IF NOT EXISTS attachments JSONB NOT NULL DEFAULT '[]'::jsonb;
+    ALTER TABLE items ADD COLUMN IF NOT EXISTS barcode TEXT DEFAULT '';
+    ALTER TABLE items ADD COLUMN IF NOT EXISTS internal_barcode TEXT DEFAULT '';
+    ALTER TABLE items ADD COLUMN IF NOT EXISTS photos JSONB NOT NULL DEFAULT '[]'::jsonb;
 
     CREATE TABLE IF NOT EXISTS item_tags (
       item_id INT REFERENCES items(id) ON DELETE CASCADE,
       tag TEXT NOT NULL,
       PRIMARY KEY (item_id, tag)
     );
-
-    CREATE INDEX IF NOT EXISTS idx_items_search ON items
-    USING GIN (to_tsvector('italian', coalesce(item_type,'') || ' ' || coalesce(description,'') || ' ' || coalesce(notes,'') || ' ' || coalesce(action_text,'')));
   `);
 }
 
@@ -99,6 +111,30 @@ async function getCategoryLevel(client, parentId) {
   const { rows } = await client.query('SELECT level FROM categories WHERE id = $1', [parentId]);
   if (!rows.length) throw new Error('Classificazione padre non trovata');
   return rows[0].level + 1;
+}
+
+function normalizePhotos(photos, fallbackImageData) {
+  const list = Array.isArray(photos) ? photos.filter(p => p && p.data) : [];
+  if (!list.length && fallbackImageData) {
+    return [{ id: 'legacy-0', data: fallbackImageData, is_primary: true }];
+  }
+  if (!list.length) return [];
+  let hasPrimary = list.some(p => p.is_primary);
+  return list.map((p, idx) => ({
+    id: p.id || `ph-${idx}-${Date.now()}`,
+    data: String(p.data),
+    is_primary: hasPrimary ? Boolean(p.is_primary) : idx === 0
+  }));
+}
+
+function normalizeAttachments(attachments) {
+  if (!Array.isArray(attachments)) return [];
+  return attachments
+    .map(a => ({
+      label: String(a?.label || a?.name || a?.url || '').trim(),
+      url: String(a?.url || '').trim()
+    }))
+    .filter(a => a.url);
 }
 
 app.get('/api/bootstrap', async (req, res) => {
@@ -142,6 +178,13 @@ app.get('/api/bootstrap', async (req, res) => {
           i.needs_check,
           COALESCE(i.action_text, '') AS action_text,
           to_char(i.check_date, 'YYYY-MM-DD') AS check_date,
+          to_char(i.expiry_date, 'YYYY-MM-DD') AS expiry_date,
+          to_char(i.warranty_until, 'YYYY-MM-DD') AS warranty_until,
+          COALESCE(i.receipt_ref, '') AS receipt_ref,
+          COALESCE(i.attachments, '[]'::jsonb) AS attachments,
+          COALESCE(i.barcode, '') AS barcode,
+          COALESCE(i.internal_barcode, '') AS internal_barcode,
+          COALESCE(i.photos, '[]'::jsonb) AS photos,
           i.image_data,
           i.created_at,
           COALESCE(array_remove(array_agg(DISTINCT it.tag), NULL), '{}') AS tags
@@ -153,10 +196,20 @@ app.get('/api/bootstrap', async (req, res) => {
         ORDER BY i.id DESC
       `)
     ]);
+    const items = itemsRes.rows.map(i => {
+      const photos = normalizePhotos(i.photos, i.image_data);
+      const primary = photos.find(p => p.is_primary) || photos[0] || null;
+      return {
+        ...i,
+        photos,
+        image_data: primary ? primary.data : (i.image_data || null),
+        attachments: normalizeAttachments(i.attachments)
+      };
+    });
     res.json({
       categories: catsRes.rows,
       locations: locsRes.rows,
-      items: itemsRes.rows
+      items
     });
   } catch (err) {
     console.error('Errore /api/bootstrap:', err);
@@ -241,11 +294,17 @@ app.post('/api/items', async (req, res) => {
   const {
     item_type, description, notes = '', qty = 1,
     category_id, location_id, needs_check = false, action_text = '',
-    check_date = null, image_data = null, tags = []
+    check_date = null, expiry_date = null, warranty_until = null,
+    receipt_ref = '', attachments = [], barcode = '', internal_barcode = '',
+    photos = [], image_data = null, tags = []
   } = req.body;
   if (!item_type || !description) return res.status(400).json({ error: 'Oggetto e descrizione obbligatori' });
 
   const cleanTags = [...new Set((Array.isArray(tags) ? tags : []).map(t => String(t).trim().toLowerCase()).filter(Boolean))];
+  const normPhotos = normalizePhotos(photos, image_data);
+  const primaryPhoto = normPhotos.find(p => p.is_primary) || normPhotos[0] || null;
+  const normAttachments = normalizeAttachments(attachments);
+
   const client = await pool.connect();
   try {
     let item = null;
@@ -254,8 +313,12 @@ app.post('/api/items', async (req, res) => {
         await client.query('BEGIN');
         const code = await getNextCode(client, attempt);
         const { rows } = await client.query(
-          `INSERT INTO items (code, item_type, description, notes, qty, category_id, location_id, needs_check, action_text, check_date, image_data)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING *`,
+          `INSERT INTO items (
+            code, item_type, description, notes, qty, category_id, location_id,
+            needs_check, action_text, check_date, expiry_date, warranty_until,
+            receipt_ref, attachments, barcode, internal_barcode, photos, image_data
+          ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::jsonb,$15,$16,$17::jsonb,$18)
+          RETUR *`,
           [
             code,
             String(item_type).trim(),
@@ -267,7 +330,14 @@ app.post('/api/items', async (req, res) => {
             Boolean(needs_check),
             String(action_text || '').trim(),
             check_date || null,
-            image_data || null
+            expiry_date || null,
+            warranty_until || null,
+            String(receipt_ref || '').trim(),
+            JSON.stringify(normAttachments),
+            String(barcode || '').trim(),
+            String(internal_barcode || '').trim(),
+            JSON.stringify(normPhotos),
+            primaryPhoto ? primaryPhoto.data : null
           ]
         );
         item = rows[0];
@@ -278,9 +348,7 @@ app.post('/api/items', async (req, res) => {
         break;
       } catch (err) {
         await client.query('ROLLBACK');
-        if (err.code === '23505' && err.constraint === 'items_code_key' && attempt < 2) {
-          continue;
-        }
+        if (err.code === '23505' && err.constraint === 'items_code_key' && attempt < 2) continue;
         throw err;
       }
     }
@@ -298,16 +366,24 @@ app.put('/api/items/:id', async (req, res) => {
   const {
     item_type, description, notes = '', qty = 1,
     category_id, location_id, needs_check = false, action_text = '',
-    check_date = null, image_data = null, tags = []
+    check_date = null, expiry_date = null, warranty_until = null,
+    receipt_ref = '', attachments = [], barcode = '', internal_barcode = '',
+    photos = [], image_data = null, tags = []
   } = req.body;
+  const normPhotos = normalizePhotos(photos, image_data);
+  const primaryPhoto = normPhotos.find(p => p.is_primary) || normPhotos[0] || null;
+  const normAttachments = normalizeAttachments(attachments);
+
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
     const { rows } = await client.query(
-      `UPDATE items
-       SET item_type=$1, description=$2, notes=$3, qty=$4, category_id=$5, location_id=$6,
-           needs_check=$7, action_text=$8, check_date=$9, image_data=$10
-       WHERE id=$11 RETURNING *`,
+      `UPDATE items SET
+        item_type=$1, description=$2, notes=$3, qty=$4, category_id=$5, location_id=$6,
+        needs_check=$7, action_text=$8, check_date=$9, expiry_date=$10, warranty_until=$11,
+        receipt_ref=$12, attachments=$13::jsonb, barcode=$14, internal_barcode=$15,
+        photos=$16::jsonb, image_data=$17
+       WHERE id=$18 RETURNING *`,
       [
         String(item_type).trim(),
         String(description).trim(),
@@ -318,7 +394,14 @@ app.put('/api/items/:id', async (req, res) => {
         Boolean(needs_check),
         String(action_text || '').trim(),
         check_date || null,
-        image_data || null,
+        expiry_date || null,
+        warranty_until || null,
+        String(receipt_ref || '').trim(),
+        JSON.stringify(normAttachments),
+        String(barcode || '').trim(),
+        String(internal_barcode || '').trim(),
+        JSON.stringify(normPhotos),
+        primaryPhoto ? primaryPhoto.data : null,
         id
       ]
     );
@@ -342,6 +425,48 @@ app.put('/api/items/:id', async (req, res) => {
   }
 });
 
+app.post('/api/items/:id/duplicate', async (req, res) => {
+  const srcId = Number(req.params.id);
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows: srcRows } = await client.query('SELECT * FROM items WHERE id = $1', [srcId]);
+    if (!srcRows.length) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Oggetto non trovato' });
+    }
+    const s = srcRows[0];
+    const code = await getNextCode(client, 0);
+    const { rows } = await client.query(
+      `INSERT INTO items (
+        code, item_type, description, notes, qty, category_id, location_id,
+        needs_check, action_text, check_date, expiry_date, warranty_until,
+        receipt_ref, attachments, barcode, internal_barcode, photos, image_data
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::jsonb,$15,$16,$17::jsonb,$18)
+      RETUR *`,
+      [
+        code, s.item_type, `${s.description} (copia)`, s.notes, s.qty, s.category_id, s.location_id,
+        s.needs_check, s.action_text, s.check_date, s.expiry_date, s.warranty_until,
+        s.receipt_ref, JSON.stringify(s.attachments || []), s.barcode, s.internal_barcode,
+        JSON.stringify(s.photos || []), s.image_data
+      ]
+    );
+    const dup = rows[0];
+    await client.query(
+      `INSERT INTO item_tags (item_id, tag) SELECT $1, tag FROM item_tags WHERE item_id = $2 ON CONFLICT DO NOTHING`,
+      [dup.id, srcId]
+    );
+    await client.query('COMMIT');
+    res.status(201).json(dup);
+  } catch (err) {
+    await client.query('ROLLBACK');
+    console.error('Errore duplicate:', err);
+    res.status(500).json({ error: 'Errore duplicazione oggetto' });
+  } finally {
+    client.release();
+  }
+});
+
 app.delete('/api/items/:id', async (req, res) => {
   await pool.query('DELETE FROM items WHERE id = $1', [req.params.id]);
   res.json({ ok: true });
@@ -358,7 +483,7 @@ async function start() {
   } catch (err) {
     console.error('Errore migrazione schema:', err.message);
   }
-  app.listen(PORT, () => console.log(`App Catalogo v3 in ascolto su porta ${PORT}`));
+  app.listen(PORT, () => console.log(`App Catalogo v4 in ascolto su porta ${PORT}`));
 }
 
 start();
