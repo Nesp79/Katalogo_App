@@ -1,0 +1,221 @@
+require('dotenv').config();
+const path = require('path');
+const express = require('express');
+const cors = require('cors');
+const { Pool } = require('pg');
+
+const app = express();
+const PORT = process.env.PORT || 3000;
+const APP_PIN = process.env.APP_PIN || '';
+
+if (!process.env.DATABASE_URL) {
+  console.error('DATABASE_URL mancante');
+  process.exit(1);
+}
+
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  ssl: { rejectUnauthorized: false }
+});
+
+app.use(cors());
+app.use(express.json());
+
+// Autenticazione leggera opzionale via header x-app-pin
+app.use('/api', (req, res, next) => {
+  if (!APP_PIN) return next();
+  const pin = req.header('x-app-pin') || '';
+  if (pin !== APP_PIN) {
+    return res.status(401).json({ error: 'PIN non valido' });
+  }
+  next();
+});
+
+async function getNextCode(client) {
+  const { rows } = await client.query(`
+    SELECT COALESCE(MAX(NULLIF(regexp_replace(code, '\D', '', 'g'), '')::int), 0) + 1 AS next_num
+    FROM items
+  `);
+  const num = rows[0]?.next_num || 1;
+  return 'CAT-' + String(num).padStart(4, '0');
+}
+
+async function getLocationLevel(client, parentId) {
+  if (!parentId) return 1;
+  const { rows } = await client.query('SELECT level FROM locations WHERE id = $1', [parentId]);
+  if (!rows.length) throw new Error('Nodo padre non trovato');
+  return rows[0].level + 1;
+}
+
+app.get('/api/bootstrap', async (req, res) => {
+  try {
+    const [cats, locs, itemsRes] = await Promise.all([
+      pool.query('SELECT id, name FROM categories ORDER BY name ASC'),
+      pool.query(`
+        WITH RECURSIVE tree AS (
+          SELECT id, name, parent_id, level, name::text AS full_path
+          FROM locations WHERE parent_id IS NULL
+          UNION ALL
+          SELECT l.id, l.name, l.parent_id, l.level, tree.full_path || ' › ' || l.name
+          FROM locations l JOIN tree ON l.parent_id = tree.id
+        )
+        SELECT id, name, parent_id, level, full_path FROM tree ORDER BY full_path ASC
+      `),
+      pool.query(`
+        WITH RECURSIVE tree AS (
+          SELECT id, name::text AS full_path FROM locations WHERE parent_id IS NULL
+          UNION ALL
+          SELECT l.id, tree.full_path || ' › ' || l.name FROM locations l JOIN tree ON l.parent_id = tree.id
+        )
+        SELECT
+          i.id, i.code, i.item_type, i.description, i.notes, i.qty,
+          i.category_id, c.name AS category_name,
+          i.location_id, COALESCE(t.full_path, 'Non assegnato') AS location_path,
+          i.created_at,
+          COALESCE(array_remove(array_agg(DISTINCT it.tag), NULL), '{}') AS tags
+        FROM items i
+        LEFT JOIN categories c ON c.id = i.category_id
+        LEFT JOIN tree t ON t.id = i.location_id
+        LEFT JOIN item_tags it ON it.item_id = i.id
+        GROUP BY i.id, c.name, t.full_path
+        ORDER BY i.id DESC
+      `)
+    ]);
+    res.json({
+      categories: cats.rows,
+      locations: locs.rows,
+      items: itemsRes.rows
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Errore nel caricamento dati' });
+  }
+});
+
+app.post('/api/categories', async (req, res) => {
+  const name = (req.body.name || '').trim();
+  if (!name) return res.status(400).json({ error: 'Nome obbligatorio' });
+  try {
+    const { rows } = await pool.query(
+      'INSERT INTO categories (name) VALUES ($1) ON CONFLICT (name) DO UPDATE SET name = EXCLUDED.name RETURNING *',
+      [name]
+    );
+    res.status(201).json(rows[0]);
+  } catch (err) {
+    res.status(500).json({ error: 'Errore salvataggio classificazione' });
+  }
+});
+
+app.delete('/api/categories/:id', async (req, res) => {
+  try {
+    await pool.query('DELETE FROM categories WHERE id = $1', [req.params.id]);
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(409).json({ error: 'Impossibile eliminare: classificazione in uso' });
+  }
+});
+
+app.post('/api/locations', async (req, res) => {
+  const name = (req.body.name || '').trim();
+  const parentId = req.body.parent_id ? Number(req.body.parent_id) : null;
+  if (!name) return res.status(400).json({ error: 'Nome obbligatorio' });
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const level = await getLocationLevel(client, parentId);
+    if (level > 4) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'Massimo 4 livelli consentiti' });
+    }
+    const { rows } = await client.query(
+      'INSERT INTO locations (name, parent_id, level) VALUES ($1, $2, $3) RETURNING *',
+      [name, parentId, level]
+    );
+    await client.query('COMMIT');
+    res.status(201).json(rows[0]);
+  } catch (err) {
+    await client.query('ROLLBACK');
+    res.status(400).json({ error: err.message || 'Errore salvataggio luogo' });
+  } finally {
+    client.release();
+  }
+});
+
+app.delete('/api/locations/:id', async (req, res) => {
+  try {
+    await pool.query('DELETE FROM locations WHERE id = $1', [req.params.id]);
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(409).json({ error: 'Impossibile eliminare: ha sottolivelli o oggetti collegati' });
+  }
+});
+
+app.post('/api/items', async (req, res) => {
+  const { item_type, description, notes = '', qty = 1, category_id, location_id, tags = [] } = req.body;
+  if (!item_type || !description) return res.status(400).json({ error: 'Tipologia e descrizione obbligatorie' });
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const code = await getNextCode(client);
+    const { rows } = await client.query(
+      `INSERT INTO items (code, item_type, description, notes, qty, category_id, location_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
+      [code, item_type.trim(), description.trim(), (notes || '').trim(), Math.max(1, Number(qty) || 1), category_id || null, location_id || null]
+    );
+    const item = rows[0];
+    const cleanTags = [...new Set((Array.isArray(tags) ? tags : []).map(t => String(t).trim().toLowerCase()).filter(Boolean))];
+    for (const tag of cleanTags) {
+      await client.query('INSERT INTO item_tags (item_id, tag) VALUES ($1, $2) ON CONFLICT DO NOTHING', [item.id, tag]);
+    }
+    await client.query('COMMIT');
+    res.status(201).json({ ...item, tags: cleanTags });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    console.error(err);
+    res.status(500).json({ error: 'Errore salvataggio oggetto' });
+  } finally {
+    client.release();
+  }
+});
+
+app.put('/api/items/:id', async (req, res) => {
+  const id = Number(req.params.id);
+  const { item_type, description, notes = '', qty = 1, category_id, location_id, tags = [] } = req.body;
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query(
+      `UPDATE items SET item_type=$1, description=$2, notes=$3, qty=$4, category_id=$5, location_id=$6
+       WHERE id=$7 RETURNING *`,
+      [item_type.trim(), description.trim(), (notes || '').trim(), Math.max(1, Number(qty) || 1), category_id || null, location_id || null, id]
+    );
+    if (!rows.length) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Oggetto non trovato' });
+    }
+    await client.query('DELETE FROM item_tags WHERE item_id = $1', [id]);
+    const cleanTags = [...new Set((Array.isArray(tags) ? tags : []).map(t => String(t).trim().toLowerCase()).filter(Boolean))];
+    for (const tag of cleanTags) {
+      await client.query('INSERT INTO item_tags (item_id, tag) VALUES ($1, $2) ON CONFLICT DO NOTHING', [id, tag]);
+    }
+    await client.query('COMMIT');
+    res.json({ ...rows[0], tags: cleanTags });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    res.status(500).json({ error: 'Errore aggiornamento oggetto' });
+  } finally {
+    client.release();
+  }
+});
+
+app.delete('/api/items/:id', async (req, res) => {
+  await pool.query('DELETE FROM items WHERE id = $1', [req.params.id]);
+  res.json({ ok: true });
+});
+
+app.use(express.static(path.join(__dirname, '..', 'public')));
+app.get('*', (req, res) => {
+  res.sendFile(path.join(__dirname, '..', 'public', 'index.html'));
+});
+
+app.listen(PORT, () => console.log(`App Catalogo in ascolto su porta ${PORT}`));

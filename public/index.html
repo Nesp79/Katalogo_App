@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#2563eb" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <title>App Catalogo — Cloud</title>
+  <style>
+    :root { --bg:#f4f6f9; --surface:#fff; --sidebar:#0f172a; --primary:#2563eb; --border:#e2e8f0; --muted:#64748b; --danger:#dc2626; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:#0f172a; display:flex; min-height:100vh; }
+    aside { width:250px; background:var(--sidebar); color:#e2e8f0; position:fixed; inset:0 auto 0 0; z-index:40; transition:transform .2s; display:flex; flex-direction:column; }
+    .brand { padding:18px; font-weight:700; color:#fff; border-bottom:1px solid rgba(255,255,255,.1); }
+    nav { padding:10px; display:flex; flex-direction:column; gap:4px; }
+    nav button { border:0; background:transparent; color:#cbd5e1; padding:11px 14px; border-radius:8px; text-align:left; cursor:pointer; font-size:.95rem; }
+    nav button.active, nav button:hover { background:var(--primary); color:#fff; }
+    .main { margin-left:250px; flex:1; min-width:0; }
+    header { background:var(--surface); border-bottom:1px solid var(--border); padding:14px 20px; display:flex; align-items:center; justify-content:space-between; position:sticky; top:0; z-index:20; }
+    .menu-btn { display:none; border:1px solid var(--border); background:#fff; border-radius:8px; padding:7px 10px; }
+    .content { padding:20px; max-width:1160px; margin:0 auto; }
+    .card { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:18px; margin-bottom:16px; }
+    .grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+    .full { grid-column:1/-1; }
+    input, select, textarea { width:100%; padding:10px; border:1px solid var(--border); border-radius:8px; font-size:.92rem; }
+    .btn { border:1px solid var(--border); background:#fff; padding:9px 13px; border-radius:8px; cursor:pointer; font-size:.9rem; }
+    .btn-primary { background:var(--primary); border-color:var(--primary); color:#fff; }
+    .btn-danger { color:var(--danger); border-color:#fecaca; background:#fef2f2; }
+    table { width:100%; border-collapse:collapse; font-size:.9rem; }
+    th, td { text-align:left; padding:10px; border-bottom:1px solid var(--border); vertical-align:top; }
+    .table-wrap { overflow-x:auto; }
+    .chip { display:inline-block; padding:3px 9px; border-radius:999px; background:#eff6ff; color:#1d4ed8; font-size:.78rem; margin:2px; cursor:pointer; border:0; }
+    .chip.active { background:var(--primary); color:#fff; }
+    @media (max-width:860px) {
+      aside { transform:translateX(-100%); }
+      aside.open { transform:translateX(0); }
+      .main { margin-left:0; }
+      .menu-btn { display:inline-block; }
+      .grid { grid-template-columns:1fr; }
+    }
+  </style>
+</head>
+<body>
+  <aside id="sidebar">
+    <div class="brand">📦 App Catalogo Cloud</div>
+    <nav>
+      <button class="active" data-v="oggetti" onclick="setView('oggetti')">🗂️ Archivio &amp; Ricerca</button>
+      <button data-v="nuovo" onclick="setView('nuovo')">➕ Nuovo Oggetto</button>
+      <button data-v="luoghi" onclick="setView('luoghi')">📍 Luoghi (4 livelli)</button>
+      <button data-v="classi" onclick="setView('classi')">🏷️ Classificazioni</button>
+      <button data-v="pin" onclick="setView('pin')">🔐 PIN Accesso</button>
+    </nav>
+  </aside>
+  <div class="main">
+    <header>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <button class="menu-btn" onclick="document.getElementById('sidebar').classList.toggle('open')">☰</button>
+        <strong id="title">Archivio &amp; Ricerca</strong>
+      </div>
+      <button class="btn btn-primary" onclick="openForm()">+ Nuovo</button>
+    </header>
+    <div class="content">
+      <section id="v-oggetti" class="card">
+        <div class="grid" style="grid-template-columns:2fr 1fr 1fr;margin-bottom:10px;">
+          <input id="q" type="search" placeholder="Cerca tipologia, descrizione, note, tag..." oninput="renderItems()" />
+          <select id="fCat" onchange="renderItems()"></select>
+          <select id="fLoc" onchange="renderItems()"></select>
+        </div>
+        <div id="tagBar" style="margin-bottom:12px;"></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Codice</th><th>Oggetto</th><th>Classificazione</th><th>Luogo</th><th>Note / Tag</th><th>Azioni</th></tr></thead>
+            <tbody id="itemsBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="v-nuovo" class="card" style="display:none;">
+        <h3 id="formTitle" style="margin-top:0;">Nuovo oggetto</h3>
+        <form onsubmit="saveItem(event)" class="grid">
+          <input type="hidden" id="itemId" />
+          <div><label>Tipologia *</label><input id="itemType" required placeholder="Es. Fumetti, Casa presepio" /></div>
+          <div><label>Quantità</label><input id="itemQty" type="number" min="1" value="1" /></div>
+          <div class="full"><label>Descrizione *</label><input id="itemDesc" required placeholder="Es. Casa presepio torre alta, del 2020" /></div>
+          <div><label>Classificazione</label><select id="itemCat"></select></div>
+          <div><label>Luogo (fino a 4 livelli)</label><select id="itemLoc"></select></div>
+          <div class="full"><label>Tag (separati da virgola)</label><input id="itemTags" placeholder="natale, 2020, garage" /></div>
+          <div class="full"><label>Note</label><textarea id="itemNotes"></textarea></div>
+          <div class="full" style="display:flex;gap:8px;justify-content:flex-end;">
+            <button type="button" class="btn" onclick="setView('oggetti')">Annulla</button>
+            <button type="submit" class="btn btn-primary">Salva</button>
+          </div>
+        </form>
+      </section>
+
+      <section id="v-luoghi" class="card" style="display:none;">
+        <h3 style="margin-top:0;">Luoghi (albero max 4 livelli)</h3>
+        <form onsubmit="addLocation(event)" class="grid" style="margin-bottom:14px;">
+          <select id="locParent"></select>
+          <input id="locName" required placeholder="Nome luogo (es. Mansarda, Libreria)" />
+          <button class="btn btn-primary full" type="submit">Aggiungi luogo</button>
+        </form>
+        <div id="locList"></div>
+      </section>
+
+      <section id="v-classi" class="card" style="display:none;">
+        <h3 style="margin-top:0;">Classificazioni</h3>
+        <form onsubmit="addCategory(event)" style="display:flex;gap:8px;margin-bottom:14px;">
+          <input id="catName" required placeholder="Es. Presepe, Attrezzi, Riviste" />
+          <button class="btn btn-primary" type="submit">Aggiungi</button>
+        </form>
+        <div id="catList"></div>
+      </section>
+
+      <section id="v-pin" class="card" style="display:none;">
+        <h3 style="margin-top:0;">PIN di accesso (se impostato su Render)</h3>
+        <p style="color:var(--muted);">Se hai configurato <code>APP_PIN</code> nelle variabili d'ambiente di Render, inseriscilo qui.</p>
+        <div style="display:flex;gap:8px;">
+          <input id="pinInput" type="password" placeholder="PIN" />
+          <button class="btn btn-primary" onclick="savePin()">Salva PIN</button>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    let data = { categories: [], locations: [], items: [] };
+    let activeTag = '';
+
+    function getPin() { return localStorage.getItem('cat_pin') || ''; }
+    function savePin() {
+      localStorage.setItem('cat_pin', document.getElementById('pinInput').value.trim());
+      loadAll();
+    }
+
+    async function api(url, opts = {}) {
+      const headers = { 'Content-Type': 'application/json', ...(opts.headers || {}) };
+      const pin = getPin();
+      if (pin) headers['x-app-pin'] = pin;
+      const res = await fetch(url, { ...opts, headers });
+      if (res.status === 401) { setView('pin'); throw new Error('PIN richiesto'); }
+      const body = await res.json();
+      if (!res.ok) throw new Error(body.error || 'Errore API');
+      return body;
+    }
+
+    async function loadAll() {
+      document.getElementById('pinInput').value = getPin();
+      data = await api('/api/bootstrap');
+      populateSelects();
+      renderItems();
+      renderLocations();
+      renderCategories();
+    }
+
+    function setView(v) {
+      ['oggetti','nuovo','luoghi','classi','pin'].forEach(id => {
+        document.getElementById('v-' + id).style.display = id === v ? 'block' : 'none';
+      });
+      document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.dataset.v === v));
+      document.getElementById('sidebar').classList.remove('open');
+    }
+
+    function populateSelects() {
+      const catOpts = data.categories.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
+      document.getElementById('itemCat').innerHTML = `<option value="">—</option>` + catOpts;
+      document.getElementById('fCat').innerHTML = `<option value="">Tutte le classificazioni</option>` + catOpts;
+
+      const locOpts = data.locations.map(l => `<option value="${l.id}">${esc(l.full_path)}</option>`).join('');
+      document.getElementById('itemLoc').innerHTML = `<option value="">—</option>` + locOpts;
+      document.getElementById('fLoc').innerHTML = `<option value="">Tutti i luoghi</option>` + locOpts;
+
+      const parents = data.locations.filter(l => l.level < 4);
+      document.getElementById('locParent').innerHTML = `<option value="">Livello 1 (Radice)</option>` +
+        parents.map(l => `<option value="${l.id}">L${l.level}: ${esc(l.full_path)}</option>`).join('');
+    }
+
+    function renderItems() {
+      const q = document.getElementById('q').value.trim().toLowerCase();
+      const catId = document.getElementById('fCat').value;
+      const locId = document.getElementById('fLoc').value;
+
+      const tags = [...new Set(data.items.flatMap(i => i.tags || []))].sort();
+      document.getElementById('tagBar').innerHTML = tags.map(t =>
+        `<button class="chip ${activeTag===t?'active':''}" onclick="activeTag=activeTag==='${esc(t)}'?'':'${esc(t)}';renderItems();">#${esc(t)}</button>`
+      ).join('');
+
+      const rows = data.items.filter(i => {
+        if (catId && String(i.category_id) !== catId) return false;
+        if (locId && String(i.location_id) !== locId) return false;
+        if (activeTag && !(i.tags || []).includes(activeTag)) return false;
+        if (!q) return true;
+        return [i.code, i.item_type, i.description, i.notes, i.category_name, i.location_path, ...(i.tags||[])].join(' ').toLowerCase().includes(q);
+      });
+
+      document.getElementById('itemsBody').innerHTML = rows.map(i => `
+        <tr>
+          <td><code>${esc(i.code)}</code></td>
+          <td><strong>${esc(i.item_type)}</strong>${i.qty>1?` (×${i.qty})`:''}<br><span style="color:var(--muted)">${esc(i.description)}</span></td>
+          <td>${esc(i.category_name || '')}</td>
+          <td>${esc(i.location_path || '')}</td>
+          <td>${esc(i.notes||'')}<br>${(i.tags||[]).map(t=>`<span class="chip">#${esc(t)}</span>`).join('')}</td>
+          <td style="white-space:nowrap;">
+            <button class="btn" onclick="editItem(${i.id})">Modifica</button>
+            <button class="btn btn-danger" onclick="delItem(${i.id})">Elimina</button>
+          </td>
+        </tr>
+      `).join('') || '<tr><td colspan="6">Nessun oggetto trovato.</td></tr>';
+    }
+
+    function openForm() {
+      document.getElementById('formTitle').textContent = 'Nuovo oggetto';
+      document.getElementById('itemId').value = '';
+      document.getElementById('itemType').value = '';
+      document.getElementById('itemDesc').value = '';
+      document.getElementById('itemQty').value = 1;
+      document.getElementById('itemTags').value = '';
+      document.getElementById('itemNotes').value = '';
+      setView('nuovo');
+    }
+
+    function editItem(id) {
+      const i = data.items.find(x => x.id === id);
+      if (!i) return;
+      document.getElementById('formTitle').textContent = 'Modifica ' + i.code;
+      document.getElementById('itemId').value = i.id;
+      document.getElementById('itemType').value = i.item_type;
+      document.getElementById('itemDesc').value = i.description;
+      document.getElementById('itemQty').value = i.qty;
+      document.getElementById('itemCat').value = i.category_id || '';
+      document.getElementById('itemLoc').value = i.location_id || '';
+      document.getElementById('itemTags').value = (i.tags || []).join(', ');
+      document.getElementById('itemNotes').value = i.notes || '';
+      setView('nuovo');
+    }
+
+    async function saveItem(e) {
+      e.preventDefault();
+      const id = document.getElementById('itemId').value;
+      const payload = {
+        item_type: document.getElementById('itemType').value,
+        description: document.getElementById('itemDesc').value,
+        qty: Number(document.getElementById('itemQty').value) || 1,
+        category_id: document.getElementById('itemCat').value || null,
+        location_id: document.getElementById('itemLoc').value || null,
+        tags: document.getElementById('itemTags').value.split(',').map(s => s.trim()).filter(Boolean),
+        notes: document.getElementById('itemNotes').value
+      };
+      await api(id ? `/api/items/${id}` : '/api/items', { method: id ? 'PUT' : 'POST', body: JSON.stringify(payload) });
+      await loadAll();
+      setView('oggetti');
+    }
+
+    async function delItem(id) {
+      if (!confirm('Eliminare oggetto?')) return;
+      await api(`/api/items/${id}`, { method: 'DELETE' });
+      await loadAll();
+    }
+
+    async function addLocation(e) {
+      e.preventDefault();
+      await api('/api/locations', {
+        method: 'POST',
+        body: JSON.stringify({
+          parent_id: document.getElementById('locParent').value || null,
+          name: document.getElementById('locName').value
+        })
+      });
+      document.getElementById('locName').value = '';
+      await loadAll();
+    }
+
+    function renderLocations() {
+      document.getElementById('locList').innerHTML = data.locations.map(l =>
+        `<div style="padding:8px;border-bottom:1px solid var(--border);margin-left:${(l.level-1)*14}px;display:flex;justify-content:space-between;">
+          <span><strong>L${l.level}</strong> — ${esc(l.full_path)}</span>
+          <button class="btn btn-danger" onclick="delLoc(${l.id})">Elimina</button>
+        </div>`
+      ).join('');
+    }
+
+    async function delLoc(id) {
+      try { await api(`/api/locations/${id}`, { method: 'DELETE' }); await loadAll(); }
+      catch (e) { alert(e.message); }
+    }
+
+    async function addCategory(e) {
+      e.preventDefault();
+      await api('/api/categories', { method: 'POST', body: JSON.stringify({ name: document.getElementById('catName').value }) });
+      document.getElementById('catName').value = '';
+      await loadAll();
+    }
+
+    function renderCategories() {
+      document.getElementById('catList').innerHTML = data.categories.map(c =>
+        `<div style="padding:8px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;">
+          <span>${esc(c.name)}</span>
+          <button class="btn btn-danger" onclick="delCat(${c.id})">Elimina</button>
+        </div>`
+      ).join('');
+    }
+
+    async function delCat(id) {
+      try { await api(`/api/categories/${id}`, { method: 'DELETE' }); await loadAll(); }
+      catch (e) { alert(e.message); }
+    }
+
+    function esc(s) { return String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+    loadAll().catch(console.error);
+  </script>
+</body>
+</html>
