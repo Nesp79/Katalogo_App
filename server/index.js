@@ -32,26 +32,57 @@ app.use('/api', (req, res, next) => {
 
 async function ensureSchema() {
   await pool.query(`
-    ALTER TABLE items ADD COLUMN IF NOT EXISTS needs_check BOOLEAN NOT NULL DEFAULT FALSE;
-    ALTER TABLE items ADD COLUMN IF NOT EXISTS action_text TEXT DEFAULT '';
-    ALTER TABLE items ADD COLUMN IF NOT EXISTS check_date DATE;
-    ALTER TABLE items ADD COLUMN IF NOT EXISTS image_data TEXT;
+    CREATE TABLE IF NOT EXISTS categories (
+      id SERIAL PRIMARY KEY,
+      name TEXT NOT NULL,
+      parent_id INT REFERENCES categories(id) ON DELETE RESTRICT,
+      level INT NOT NULL DEFAULT 1 CHECK (level BETWEEN 1 AND 2)
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_categories_parent_name
+      ON categories (COALESCE(parent_id, 0), lower(name));
 
-    ALTER TABLE categories ADD COLUMN IF NOT EXISTS parent_id INT REFERENCES categories(id) ON DELETE RESTRICT;
-    ALTER TABLE categories ADD COLUMN IF NOT EXISTS level INT NOT NULL DEFAULT 1;
-    DROP INDEX IF EXISTS categories_name_key;
-    CREATE UNIQUE INDEX IF NOT EXISTS idx_categories_parent_name ON categories (COALESCE(parent_id, 0), lower(name));
+    CREATE TABLE IF NOT EXISTS locations (
+      id SERIAL PRIMARY KEY,
+      name TEXT NOT NULL,
+      parent_id INT REFERENCES locations(id) ON DELETE RESTRICT,
+      level INT NOT NULL CHECK (level BETWEEN 1 AND 4)
+    );
+
+    CREATE TABLE IF NOT EXISTS items (
+      id SERIAL PRIMARY KEY,
+      code TEXT NOT NULL UNIQUE,
+      item_type TEXT NOT NULL,
+      description TEXT NOT NULL,
+      notes TEXT DEFAULT '',
+      qty INT NOT NULL DEFAULT 1 CHECK (qty >= 1),
+      category_id INT REFERENCES categories(id) ON DELETE RESTRICT,
+      location_id INT REFERENCES locations(id) ON DELETE RESTRICT,
+      needs_check BOOLEAN NOT NULL DEFAULT FALSE,
+      action_text TEXT DEFAULT '',
+      check_date DATE,
+      image_data TEXT,
+      created_at TIMESTAMPTZ DEFAULT now()
+    );
+
+    CREATE TABLE IF NOT EXISTS item_tags (
+      item_id INT REFERENCES items(id) ON DELETE CASCADE,
+      tag TEXT NOT NULL,
+      PRIMARY KEY (item_id, tag)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_items_search ON items
+    USING GIN (to_tsvector('italian', coalesce(item_type,'') || ' ' || coalesce(description,'') || ' ' || coalesce(notes,'') || ' ' || coalesce(action_text,'')));
   `);
 }
 
-async function getNextCode(client) {
+async function getNextCode(client, attempt = 0) {
   const { rows } = await client.query(`
-    SELECT COALESCE(
-      MAX((regexp_match(code, '(\d+)'))[1]::int),
-      0
-    ) + 1 AS next_num
+    SELECT GREATEST(
+      COALESCE(MAX((regexp_match(code, '(\d+)'))[1]::int), 0),
+      COALESCE(MAX(id), 0)
+    ) + 1 + $1 AS next_num
     FROM items
-  `);
+  `, [attempt]);
   const num = rows[0]?.next_num || 1;
   return 'CAT-' + String(num).padStart(4, '0');
 }
@@ -128,7 +159,7 @@ app.get('/api/bootstrap', async (req, res) => {
       items: itemsRes.rows
     });
   } catch (err) {
-    console.error(err);
+    console.error('Errore /api/bootstrap:', err);
     res.status(500).json({ error: 'Errore nel caricamento dati' });
   }
 });
@@ -213,37 +244,49 @@ app.post('/api/items', async (req, res) => {
     check_date = null, image_data = null, tags = []
   } = req.body;
   if (!item_type || !description) return res.status(400).json({ error: 'Oggetto e descrizione obbligatori' });
+
+  const cleanTags = [...new Set((Array.isArray(tags) ? tags : []).map(t => String(t).trim().toLowerCase()).filter(Boolean))];
   const client = await pool.connect();
   try {
-    await client.query('BEGIN');
-    const code = await getNextCode(client);
-    const { rows } = await client.query(
-      `INSERT INTO items (code, item_type, description, notes, qty, category_id, location_id, needs_check, action_text, check_date, image_data)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING *`,
-      [
-        code,
-        String(item_type).trim(),
-        String(description).trim(),
-        String(notes || '').trim(),
-        Math.max(1, Number(qty) || 1),
-        category_id || null,
-        location_id || null,
-        Boolean(needs_check),
-        String(action_text || '').trim(),
-        check_date || null,
-        image_data || null
-      ]
-    );
-    const item = rows[0];
-    const cleanTags = [...new Set((Array.isArray(tags) ? tags : []).map(t => String(t).trim().toLowerCase()).filter(Boolean))];
-    for (const tag of cleanTags) {
-      await client.query('INSERT INTO item_tags (item_id, tag) VALUES ($1, $2) ON CONFLICT DO NOTHING', [item.id, tag]);
+    let item = null;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        await client.query('BEGIN');
+        const code = await getNextCode(client, attempt);
+        const { rows } = await client.query(
+          `INSERT INTO items (code, item_type, description, notes, qty, category_id, location_id, needs_check, action_text, check_date, image_data)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING *`,
+          [
+            code,
+            String(item_type).trim(),
+            String(description).trim(),
+            String(notes || '').trim(),
+            Math.max(1, Number(qty) || 1),
+            category_id || null,
+            location_id || null,
+            Boolean(needs_check),
+            String(action_text || '').trim(),
+            check_date || null,
+            image_data || null
+          ]
+        );
+        item = rows[0];
+        for (const tag of cleanTags) {
+          await client.query('INSERT INTO item_tags (item_id, tag) VALUES ($1, $2) ON CONFLICT DO NOTHING', [item.id, tag]);
+        }
+        await client.query('COMMIT');
+        break;
+      } catch (err) {
+        await client.query('ROLLBACK');
+        if (err.code === '23505' && err.constraint === 'items_code_key' && attempt < 2) {
+          continue;
+        }
+        throw err;
+      }
     }
-    await client.query('COMMIT');
     res.status(201).json({ ...item, tags: cleanTags });
   } catch (err) {
-    await client.query('ROLLBACK');
-    console.error(err);
+    console.error('Errore POST /api/items:', err);
     res.status(500).json({ error: 'Errore salvataggio oggetto' });
   } finally {
     client.release();
@@ -292,7 +335,7 @@ app.put('/api/items/:id', async (req, res) => {
     res.json({ ...rows[0], tags: cleanTags });
   } catch (err) {
     await client.query('ROLLBACK');
-    console.error(err);
+    console.error('Errore PUT /api/items/:id:', err);
     res.status(500).json({ error: 'Errore aggiornamento oggetto' });
   } finally {
     client.release();
@@ -309,8 +352,13 @@ app.get('*', (req, res) => {
   res.sendFile(path.join(__dirname, '..', 'public', 'index.html'));
 });
 
-ensureSchema()
-  .catch(err => console.error('Avviso migrazione schema:', err.message))
-  .finally(() => {
-    app.listen(PORT, () => console.log(`App Catalogo v3 in ascolto su porta ${PORT}`));
-  });
+async function start() {
+  try {
+    await ensureSchema();
+  } catch (err) {
+    console.error('Errore migrazione schema:', err.message);
+  }
+  app.listen(PORT, () => console.log(`App Catalogo v3 in ascolto su porta ${PORT}`));
+}
+
+start();
