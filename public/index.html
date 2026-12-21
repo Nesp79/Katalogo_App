@@ -70,6 +70,7 @@
     input, select, textarea { width:100%; padding:10px 11px; border:1px solid var(--border); border-radius:9px; font-size:.92rem; background:#fff; }
     .check-row { display:flex; align-items:center; gap:8px; padding:9px 12px; border:1px solid var(--border); border-radius:9px; background:#f8fafc; }
     .check-row input[type="checkbox"] { width:auto; transform:scale(1.15); }
+    .action-box { display:grid; grid-template-columns:auto 1fr; gap:10px; align-items:center; padding:10px 12px; border:1px solid var(--border); border-radius:10px; background:#f8fafc; }
     .btn { border:1px solid var(--border); background:#fff; padding:9px 13px; border-radius:9px; cursor:pointer; font-size:.9rem; font-weight:500; }
     .btn:disabled { opacity:.6; cursor:not-allowed; }
     .btn-primary { background:var(--primary); border-color:var(--primary); color:#fff; }
@@ -94,6 +95,7 @@
       .main { margin-left:0; }
       .menu-btn { display:inline-block; }
       .grid { grid-template-columns:1fr; }
+      .action-box { grid-template-columns:1fr; }
     }
   </style>
 </head>
@@ -109,9 +111,9 @@
     <nav>
       <button class="active" data-v="dashboard" onclick="setView('dashboard')"><span>📊 Dashboard</span></button>
       <button data-v="oggetti" onclick="setView('oggetti')"><span>🗂️ Archivio &amp; Ricerca</span><span id="navCheckBadge" class="pill-warn" style="display:none;">0</span></button>
-      <button data-v="nuovo" onclick="setView('nuovo')"><span>➕ Nuovo Oggetto</span></button>
+      <button data-v="nuovo" onclick="openForm()"><span>➕ Nuovo Oggetto</span></button>
       <button data-v="luoghi" onclick="setView('luoghi')"><span>📍 Luoghi (4 livelli)</span></button>
-      <button data-v="classi" onclick="setView('classi')"><span>🏷️ Classificazioni</span></button>
+      <button data-v="classi" onclick="setView('classi')"><span>🏷️ Classificazioni (2 liv.)</span></button>
       <button data-v="pin" onclick="setView('pin')"><span>🔐 PIN Accesso</span></button>
     </nav>
   </aside>
@@ -143,7 +145,7 @@
           </div>
           <div class="table-wrap">
             <table>
-              <thead><tr><th>Foto</th><th>Codice</th><th>Oggetto</th><th>Luogo</th><th>Data Controllo</th></tr></thead>
+              <thead><tr><th>Foto</th><th>Oggetto</th><th>Luogo</th><th>Azione da fare</th><th>Data Controllo</th></tr></thead>
               <tbody id="dashCheckBody"></tbody>
             </table>
           </div>
@@ -153,7 +155,7 @@
       <!-- ARCHIVIO & RICERCA -->
       <section id="v-oggetti" class="card" style="display:none;">
         <div class="grid" style="grid-template-columns:2fr 1fr 1fr auto;margin-bottom:10px;align-items:center;">
-          <input id="q" type="search" placeholder="Cerca oggetto, descrizione, note, tag..." oninput="renderItems()" />
+          <input id="q" type="search" placeholder="Cerca oggetto, descrizione, note, azione, tag..." oninput="renderItems()" />
           <select id="fCat" onchange="renderItems()"></select>
           <select id="fLoc" onchange="renderItems()"></select>
           <label class="check-row" style="margin:0;">
@@ -167,12 +169,12 @@
             <thead>
               <tr>
                 <th>Foto</th>
-                <th>Codice / Inserito</th>
+                <th>Inserito</th>
                 <th>Luogo</th>
                 <th>Oggetto &amp; Descrizione</th>
                 <th>Classificazione</th>
                 <th>Qtà</th>
-                <th>Controllo</th>
+                <th>Controllo &amp; Azione</th>
                 <th>Note / Tag</th>
                 <th>Azioni</th>
               </tr>
@@ -185,7 +187,7 @@
       <!-- FORM NUOVO / MODIFICA -->
       <section id="v-nuovo" class="card" style="display:none;">
         <h3 id="formTitle" style="margin-top:0;">Nuovo oggetto</h3>
-        <form onsubmit="saveItem(event)" class="grid">
+        <form id="itemForm" onsubmit="saveItem(event)" class="grid">
           <input type="hidden" id="itemId" />
           <input type="hidden" id="itemImageData" />
 
@@ -199,7 +201,7 @@
           <div><label>Descrizione *</label><input id="itemDesc" required placeholder="Es. Casa presepio torre alta, del 2020" /></div>
 
           <!-- 4. Classificazione -->
-          <div><label>Classificazione</label><select id="itemCat"></select></div>
+          <div><label>Classificazione (fino a 2 livelli)</label><select id="itemCat"></select></div>
 
           <!-- 5. Quantità (compatto) -->
           <div class="qty-box"><label>Quantità</label><input id="itemQty" type="number" min="1" value="1" /></div>
@@ -216,12 +218,16 @@
           <!-- Data Controllo -->
           <div><label>Data Controllo</label><input id="itemCheckDate" type="date" /></div>
 
-          <!-- Flag Controllo -->
+          <!-- Flag Controllo + testo azione -->
           <div class="full">
-            <label class="check-row">
-              <input id="itemNeedsCheck" type="checkbox" />
-              <span><strong>Flag Controllo attivo</strong> (indica che è necessaria un'azione)</span>
-            </label>
+            <label>Controllo / Azione</label>
+            <div class="action-box">
+              <label style="display:flex;align-items:center;gap:8px;margin:0;white-space:nowrap;color:#0f172a;">
+                <input id="itemNeedsCheck" type="checkbox" style="width:auto;transform:scale(1.15);" />
+                <span><strong>Flag Azione</strong></span>
+              </label>
+              <input id="itemActionText" type="text" placeholder="Cosa deve essere fatto (es. riparare tetto, controllare scadenza...)" />
+            </div>
           </div>
 
           <!-- Immagine con anteprima -->
@@ -252,12 +258,13 @@
         <div id="locList"></div>
       </section>
 
-      <!-- CLASSIFICAZIONI -->
+      <!-- CLASSIFICAZIONI (2 LIVELLI) -->
       <section id="v-classi" class="card" style="display:none;">
-        <h3 style="margin-top:0;">Classificazioni</h3>
-        <form onsubmit="addCategory(event)" style="display:flex;gap:8px;margin-bottom:14px;">
-          <input id="catName" required placeholder="Es. Presepe, Attrezzi, Riviste" />
-          <button id="addCatBtn" class="btn btn-primary" type="submit">Aggiungi</button>
+        <h3 style="margin-top:0;">Classificazioni (albero max 2 livelli)</h3>
+        <form onsubmit="addCategory(event)" class="grid" style="margin-bottom:14px;">
+          <select id="catParent"></select>
+          <input id="catName" required placeholder="Nome classificazione (es. Presepe, Strutture)" />
+          <button id="addCatBtn" class="btn btn-primary full" type="submit">Aggiungi classificazione</button>
         </form>
         <div id="catList"></div>
       </section>
@@ -284,9 +291,9 @@
     const TITLES = {
       dashboard: 'Dashboard',
       oggetti: 'Archivio & Ricerca',
-      nuovo: 'Anagrafica Oggetto',
+      nuovo: 'Nuovo Oggetto',
       luoghi: 'Luoghi (4 livelli)',
-      classi: 'Classificazioni',
+      classi: 'Classificazioni (2 livelli)',
       pin: 'PIN Accesso'
     };
 
@@ -381,18 +388,22 @@
       document.getElementById('dashCheckBody').innerHTML = checkItems.slice(0, 8).map(i => `
         <tr>
           <td>${i.image_data ? `<img class="thumb" src="${i.image_data}" onclick="openLightbox('${i.image_data}')" />` : '—'}</td>
-          <td><code>${esc(i.code)}</code></td>
           <td><strong>${esc(i.item_type)}</strong> — ${esc(i.description)}</td>
           <td>${esc(i.location_path || '')}</td>
+          <td>${esc(i.action_text || 'Azione richiesta')}</td>
           <td>${esc(i.check_date || 'Non impostata')}</td>
         </tr>
       `).join('') || '<tr><td colspan="5" style="color:var(--muted);">Nessun oggetto con Controllo attivo.</td></tr>';
     }
 
     function populateSelects() {
-      const catOpts = data.categories.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
+      const catOpts = data.categories.map(c => `<option value="${c.id}">${esc(c.full_path || c.name)}</option>`).join('');
       document.getElementById('itemCat').innerHTML = `<option value="">—</option>` + catOpts;
       document.getElementById('fCat').innerHTML = `<option value="">Tutte le classificazioni</option>` + catOpts;
+
+      const catParents = data.categories.filter(c => (c.level || 1) < 2);
+      document.getElementById('catParent').innerHTML = `<option value="">Livello 1 (Radice)</option>` +
+        catParents.map(c => `<option value="${c.id}">L${c.level || 1}: ${esc(c.full_path || c.name)}</option>`).join('');
 
       const locOpts = data.locations.map(l => `<option value="${l.id}">${esc(l.full_path)}</option>`).join('');
       document.getElementById('itemLoc').innerHTML = `<option value="">—</option>` + locOpts;
@@ -466,7 +477,7 @@
         if (locId && String(i.location_id) !== locId) return false;
         if (activeTag && !(i.tags || []).includes(activeTag)) return false;
         if (!q) return true;
-        return [i.code, i.item_type, i.description, i.notes, i.category_name, i.location_path, ...(i.tags||[])].join(' ').toLowerCase().includes(q);
+        return [i.item_type, i.description, i.notes, i.action_text, i.category_name, i.location_path, ...(i.tags||[])].join(' ').toLowerCase().includes(q);
       });
 
       document.getElementById('itemsBody').innerHTML = rows.map(i => {
@@ -474,12 +485,16 @@
         return `
           <tr>
             <td>${i.image_data ? `<img class="thumb" src="${i.image_data}" onclick="openLightbox('${i.image_data}')" />` : '—'}</td>
-            <td><code>${esc(i.code)}</code><br><span style="font-size:.78rem;color:var(--muted);">${esc(dt)}</span></td>
+            <td><span style="font-size:.82rem;color:var(--muted);">${esc(dt)}</span></td>
             <td>${esc(i.location_path || '')}</td>
             <td><strong>${esc(i.item_type)}</strong><br><span style="color:var(--muted)">${esc(i.description)}</span></td>
             <td>${esc(i.category_name || '')}</td>
             <td>${i.qty || 1}</td>
-            <td>${i.needs_check ? `<span class="badge-check">Azione</span>` : 'OK'}${i.check_date ? `<br><span style="font-size:.78rem;color:var(--muted);">${esc(i.check_date)}</span>` : ''}</td>
+            <td>
+              ${i.needs_check ? `<span class="badge-check">Azione</span>` : 'OK'}
+              ${i.action_text ? `<div style="margin-top:4px;font-size:.84rem;">${esc(i.action_text)}</div>` : ''}
+              ${i.check_date ? `<div style="font-size:.78rem;color:var(--muted);">${esc(i.check_date)}</div>` : ''}
+            </td>
             <td>${esc(i.notes||'')}<br>${(i.tags||[]).map(t=>`<span class="chip">#${esc(t)}</span>`).join('')}</td>
             <td style="white-space:nowrap;">
               <button class="btn" onclick="editItem(${i.id})">Modifica</button>
@@ -491,7 +506,9 @@
     }
 
     function openForm() {
+      document.getElementById('itemForm').reset();
       document.getElementById('formTitle').textContent = 'Nuovo oggetto';
+      document.getElementById('title').textContent = 'Nuovo Oggetto';
       document.getElementById('itemId').value = '';
       document.getElementById('itemLoc').value = '';
       document.getElementById('itemType').value = '';
@@ -503,6 +520,7 @@
       document.getElementById('itemCreatedAt').value = 'Automatica al salvataggio';
       document.getElementById('itemCheckDate').value = '';
       document.getElementById('itemNeedsCheck').checked = false;
+      document.getElementById('itemActionText').value = '';
       clearImage();
       setView('nuovo');
     }
@@ -510,7 +528,9 @@
     function editItem(id) {
       const i = data.items.find(x => x.id === id);
       if (!i) return;
-      document.getElementById('formTitle').textContent = 'Modifica ' + i.code;
+      document.getElementById('itemForm').reset();
+      document.getElementById('formTitle').textContent = 'Modifica ' + i.item_type;
+      document.getElementById('title').textContent = 'Modifica Oggetto';
       document.getElementById('itemId').value = i.id;
       document.getElementById('itemLoc').value = i.location_id || '';
       document.getElementById('itemType').value = i.item_type;
@@ -522,6 +542,7 @@
       document.getElementById('itemCreatedAt').value = i.created_at ? new Date(i.created_at).toLocaleString('it-IT') : '';
       document.getElementById('itemCheckDate').value = i.check_date || '';
       document.getElementById('itemNeedsCheck').checked = Boolean(i.needs_check);
+      document.getElementById('itemActionText').value = i.action_text || '';
       setImagePreview(i.image_data || '');
       setView('nuovo');
     }
@@ -545,6 +566,7 @@
           tags: document.getElementById('itemTags').value.split(',').map(s => s.trim()).filter(Boolean),
           check_date: document.getElementById('itemCheckDate').value || null,
           needs_check: document.getElementById('itemNeedsCheck').checked,
+          action_text: document.getElementById('itemActionText').value,
           image_data: document.getElementById('itemImageData').value || null
         };
         await api(id ? `/api/items/${id}` : '/api/items', { method: id ? 'PUT' : 'POST', body: JSON.stringify(payload) });
@@ -600,7 +622,13 @@
       const btn = document.getElementById('addCatBtn');
       btn.disabled = true;
       try {
-        await api('/api/categories', { method: 'POST', body: JSON.stringify({ name: document.getElementById('catName').value }) });
+        await api('/api/categories', {
+          method: 'POST',
+          body: JSON.stringify({
+            parent_id: document.getElementById('catParent').value || null,
+            name: document.getElementById('catName').value
+          })
+        });
         document.getElementById('catName').value = '';
         await loadAll();
         showBanner('Classificazione aggiunta.', 'ok');
@@ -610,11 +638,16 @@
 
     function renderCategories() {
       document.getElementById('catList').innerHTML = data.categories.map(c =>
-        `<div style="padding:8px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;">
-          <span>${esc(c.name)}</span>
+        `<div style="padding:8px;border-bottom:1px solid var(--border);margin-left:${((c.level||1)-1)*18}px;display:flex;justify-content:space-between;">
+          <span><strong>L${c.level || 1}</strong> — ${esc(c.full_path || c.name)}</span>
           <button class="btn btn-danger" onclick="delCat(${c.id})">Elimina</button>
         </div>`
       ).join('');
+    }
+
+    async function delCat(id) {
+      try { await api(`/api/categories/${id}`, { method: 'DELETE' }); await loadAll(); showBanner('Classificazione eliminata.', 'ok'); }
+      catch (e) { showBanner(e.message, 'err'); }
     }
 
     function esc(s) { return String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
