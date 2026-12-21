@@ -435,12 +435,28 @@
         const tdImg = document.createElement('td');
         if (src) {
           const img = document.createElement('img');
-          img.className = 'thumb'; img.src = src;
-          img.onclick = () => openLightbox(src);
+          img.className = 'thumb'; img.src = src; img.alt = i.item_type || 'Foto principale';
+          img.addEventListener('click', (ev) => { ev.stopPropagation(); openLightbox(src); });
           tdImg.appendChild(img);
         } else tdImg.textContent = '—';
         tr.appendChild(tdImg);
-        tr.innerHTML += `<td><strong>${esc(i.item_type)}</strong> — ${esc(i.description)}</td><td>${esc(i.location_path || '')}</td><td>${esc(i.action_text || 'Azione richiesta')}</td><td>${esc(i.check_date || '—')}</td>`;
+
+        const tdObj = document.createElement('td');
+        tdObj.innerHTML = `<strong>${esc(i.item_type)}</strong> — ${esc(i.description)}`;
+        tr.appendChild(tdObj);
+
+        const tdLoc = document.createElement('td');
+        tdLoc.textContent = i.location_path || '';
+        tr.appendChild(tdLoc);
+
+        const tdAct = document.createElement('td');
+        tdAct.textContent = i.action_text || 'Azione richiesta';
+        tr.appendChild(tdAct);
+
+        const tdChk = document.createElement('td');
+        tdChk.textContent = i.check_date || '—';
+        tr.appendChild(tdChk);
+
         tbody.appendChild(tr);
       });
     }
