@@ -30,11 +30,17 @@ app.use('/api', (req, res, next) => {
   next();
 });
 
-async function ensureColumns() {
+async function ensureSchema() {
   await pool.query(`
     ALTER TABLE items ADD COLUMN IF NOT EXISTS needs_check BOOLEAN NOT NULL DEFAULT FALSE;
+    ALTER TABLE items ADD COLUMN IF NOT EXISTS action_text TEXT DEFAULT '';
     ALTER TABLE items ADD COLUMN IF NOT EXISTS check_date DATE;
     ALTER TABLE items ADD COLUMN IF NOT EXISTS image_data TEXT;
+
+    ALTER TABLE categories ADD COLUMN IF NOT EXISTS parent_id INT REFERENCES categories(id) ON DELETE RESTRICT;
+    ALTER TABLE categories ADD COLUMN IF NOT EXISTS level INT NOT NULL DEFAULT 1;
+    DROP INDEX IF EXISTS categories_name_key;
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_categories_parent_name ON categories (COALESCE(parent_id, 0), lower(name));
   `);
 }
 
@@ -57,10 +63,26 @@ async function getLocationLevel(client, parentId) {
   return rows[0].level + 1;
 }
 
+async function getCategoryLevel(client, parentId) {
+  if (!parentId) return 1;
+  const { rows } = await client.query('SELECT level FROM categories WHERE id = $1', [parentId]);
+  if (!rows.length) throw new Error('Classificazione padre non trovata');
+  return rows[0].level + 1;
+}
+
 app.get('/api/bootstrap', async (req, res) => {
   try {
-    const [cats, locs, itemsRes] = await Promise.all([
-      pool.query('SELECT id, name FROM categories ORDER BY name ASC'),
+    const [catsRes, locsRes, itemsRes] = await Promise.all([
+      pool.query(`
+        WITH RECURSIVE cat_tree AS (
+          SELECT id, name, parent_id, level, name::text AS full_path
+          FROM categories WHERE parent_id IS NULL
+          UNION ALL
+          SELECT c.id, c.name, c.parent_id, c.level, cat_tree.full_path || ' › ' || c.name
+          FROM categories c JOIN cat_tree ON c.parent_id = cat_tree.id
+        )
+        SELECT id, name, parent_id, level, full_path FROM cat_tree ORDER BY full_path ASC
+      `),
       pool.query(`
         WITH RECURSIVE tree AS (
           SELECT id, name, parent_id, level, name::text AS full_path
@@ -72,31 +94,37 @@ app.get('/api/bootstrap', async (req, res) => {
         SELECT id, name, parent_id, level, full_path FROM tree ORDER BY full_path ASC
       `),
       pool.query(`
-        WITH RECURSIVE tree AS (
+        WITH RECURSIVE loc_tree AS (
           SELECT id, name::text AS full_path FROM locations WHERE parent_id IS NULL
           UNION ALL
-          SELECT l.id, tree.full_path || ' › ' || l.name FROM locations l JOIN tree ON l.parent_id = tree.id
+          SELECT l.id, loc_tree.full_path || ' › ' || l.name FROM locations l JOIN loc_tree ON l.parent_id = loc_tree.id
+        ),
+        cat_tree AS (
+          SELECT id, name::text AS full_path FROM categories WHERE parent_id IS NULL
+          UNION ALL
+          SELECT c.id, cat_tree.full_path || ' › ' || c.name FROM categories c JOIN cat_tree ON c.parent_id = cat_tree.id
         )
         SELECT
           i.id, i.code, i.item_type, i.description, i.notes, i.qty,
-          i.category_id, c.name AS category_name,
-          i.location_id, COALESCE(t.full_path, 'Non assegnato') AS location_path,
+          i.category_id, COALESCE(ct.full_path, '') AS category_name,
+          i.location_id, COALESCE(lt.full_path, 'Non assegnato') AS location_path,
           i.needs_check,
+          COALESCE(i.action_text, '') AS action_text,
           to_char(i.check_date, 'YYYY-MM-DD') AS check_date,
           i.image_data,
           i.created_at,
           COALESCE(array_remove(array_agg(DISTINCT it.tag), NULL), '{}') AS tags
         FROM items i
-        LEFT JOIN categories c ON c.id = i.category_id
-        LEFT JOIN tree t ON t.id = i.location_id
+        LEFT JOIN cat_tree ct ON ct.id = i.category_id
+        LEFT JOIN loc_tree lt ON lt.id = i.location_id
         LEFT JOIN item_tags it ON it.item_id = i.id
-        GROUP BY i.id, c.name, t.full_path
+        GROUP BY i.id, ct.full_path, lt.full_path
         ORDER BY i.id DESC
       `)
     ]);
     res.json({
-      categories: cats.rows,
-      locations: locs.rows,
+      categories: catsRes.rows,
+      locations: locsRes.rows,
       items: itemsRes.rows
     });
   } catch (err) {
@@ -107,20 +135,35 @@ app.get('/api/bootstrap', async (req, res) => {
 
 app.post('/api/categories', async (req, res) => {
   const name = (req.body.name || '').trim();
+  const parentId = req.body.parent_id ? Number(req.body.parent_id) : null;
   if (!name) return res.status(400).json({ error: 'Nome obbligatorio' });
+  const client = await pool.connect();
   try {
-    const { rows } = await pool.query(
-      'INSERT INTO categories (name) VALUES ($1) ON CONFLICT (name) DO UPDATE SET name = EXCLUDED.name RETURNING *',
-      [name]
+    await client.query('BEGIN');
+    const level = await getCategoryLevel(client, parentId);
+    if (level > 2) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'Massimo 2 livelli consentiti per le classificazioni' });
+    }
+    const { rows } = await client.query(
+      'INSERT INTO categories (name, parent_id, level) VALUES ($1, $2, $3) RETURNING *',
+      [name, parentId, level]
     );
+    await client.query('COMMIT');
     res.status(201).json(rows[0]);
   } catch (err) {
-    res.status(500).json({ error: 'Errore salvataggio classificazione' });
+    await client.query('ROLLBACK');
+    if (err.code === '23505') return res.status(409).json({ error: 'Classificazione già presente in questo livello' });
+    res.status(400).json({ error: err.message || 'Errore salvataggio classificazione' });
+  } finally {
+    client.release();
   }
 });
 
 app.delete('/api/categories/:id', async (req, res) => {
   try {
+    const { rowCount } = await pool.query('SELECT 1 FROM categories WHERE parent_id = $1 LIMIT 1', [req.params.id]);
+    if (rowCount > 0) return res.status(409).json({ error: 'Impossibile eliminare: ha sottoclassificazioni' });
     await pool.query('DELETE FROM categories WHERE id = $1', [req.params.id]);
     res.json({ ok: true });
   } catch (err) {
@@ -166,8 +209,8 @@ app.delete('/api/locations/:id', async (req, res) => {
 app.post('/api/items', async (req, res) => {
   const {
     item_type, description, notes = '', qty = 1,
-    category_id, location_id, needs_check = false, check_date = null,
-    image_data = null, tags = []
+    category_id, location_id, needs_check = false, action_text = '',
+    check_date = null, image_data = null, tags = []
   } = req.body;
   if (!item_type || !description) return res.status(400).json({ error: 'Oggetto e descrizione obbligatori' });
   const client = await pool.connect();
@@ -175,8 +218,8 @@ app.post('/api/items', async (req, res) => {
     await client.query('BEGIN');
     const code = await getNextCode(client);
     const { rows } = await client.query(
-      `INSERT INTO items (code, item_type, description, notes, qty, category_id, location_id, needs_check, check_date, image_data)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING *`,
+      `INSERT INTO items (code, item_type, description, notes, qty, category_id, location_id, needs_check, action_text, check_date, image_data)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING *`,
       [
         code,
         String(item_type).trim(),
@@ -186,6 +229,7 @@ app.post('/api/items', async (req, res) => {
         category_id || null,
         location_id || null,
         Boolean(needs_check),
+        String(action_text || '').trim(),
         check_date || null,
         image_data || null
       ]
@@ -210,8 +254,8 @@ app.put('/api/items/:id', async (req, res) => {
   const id = Number(req.params.id);
   const {
     item_type, description, notes = '', qty = 1,
-    category_id, location_id, needs_check = false, check_date = null,
-    image_data = null, tags = []
+    category_id, location_id, needs_check = false, action_text = '',
+    check_date = null, image_data = null, tags = []
   } = req.body;
   const client = await pool.connect();
   try {
@@ -219,8 +263,8 @@ app.put('/api/items/:id', async (req, res) => {
     const { rows } = await client.query(
       `UPDATE items
        SET item_type=$1, description=$2, notes=$3, qty=$4, category_id=$5, location_id=$6,
-           needs_check=$7, check_date=$8, image_data=$9
-       WHERE id=$10 RETURNING *`,
+           needs_check=$7, action_text=$8, check_date=$9, image_data=$10
+       WHERE id=$11 RETURNING *`,
       [
         String(item_type).trim(),
         String(description).trim(),
@@ -229,6 +273,7 @@ app.put('/api/items/:id', async (req, res) => {
         category_id || null,
         location_id || null,
         Boolean(needs_check),
+        String(action_text || '').trim(),
         check_date || null,
         image_data || null,
         id
@@ -264,8 +309,8 @@ app.get('*', (req, res) => {
   res.sendFile(path.join(__dirname, '..', 'public', 'index.html'));
 });
 
-ensureColumns()
-  .catch(err => console.error('Aviso migrazione colonne:', err.message))
+ensureSchema()
+  .catch(err => console.error('Avviso migrazione schema:', err.message))
   .finally(() => {
-    app.listen(PORT, () => console.log(`App Catalogo v2 in ascolto su porta ${PORT}`));
+    app.listen(PORT, () => console.log(`App Catalogo v3 in ascolto su porta ${PORT}`));
   });

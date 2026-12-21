@@ -1,7 +1,13 @@
 CREATE TABLE IF NOT EXISTS categories (
   id SERIAL PRIMARY KEY,
-  name TEXT NOT NULL UNIQUE
+  name TEXT NOT NULL,
+  parent_id INT REFERENCES categories(id) ON DELETE RESTRICT,
+  level INT NOT NULL DEFAULT 1 CHECK (level BETWEEN 1 AND 2)
 );
+
+ALTER TABLE categories ADD COLUMN IF NOT EXISTS parent_id INT REFERENCES categories(id) ON DELETE RESTRICT;
+ALTER TABLE categories ADD COLUMN IF NOT EXISTS level INT NOT NULL DEFAULT 1;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_categories_parent_name ON categories (COALESCE(parent_id, 0), lower(name));
 
 CREATE TABLE IF NOT EXISTS locations (
   id SERIAL PRIMARY KEY,
@@ -20,12 +26,14 @@ CREATE TABLE IF NOT EXISTS items (
   category_id INT REFERENCES categories(id) ON DELETE RESTRICT,
   location_id INT REFERENCES locations(id) ON DELETE RESTRICT,
   needs_check BOOLEAN NOT NULL DEFAULT FALSE,
+  action_text TEXT DEFAULT '',
   check_date DATE,
   image_data TEXT,
   created_at TIMESTAMPTZ DEFAULT now()
 );
 
 ALTER TABLE items ADD COLUMN IF NOT EXISTS needs_check BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE items ADD COLUMN IF NOT EXISTS action_text TEXT DEFAULT '';
 ALTER TABLE items ADD COLUMN IF NOT EXISTS check_date DATE;
 ALTER TABLE items ADD COLUMN IF NOT EXISTS image_data TEXT;
 
@@ -36,8 +44,9 @@ CREATE TABLE IF NOT EXISTS item_tags (
 );
 
 CREATE INDEX IF NOT EXISTS idx_items_search ON items
-USING GIN (to_tsvector('italian', coalesce(item_type,'') || ' ' || coalesce(description,'') || ' ' || coalesce(notes,'')));
+USING GIN (to_tsvector('italian', coalesce(item_type,'') || ' ' || coalesce(description,'') || ' ' || coalesce(notes,'') || ' ' || coalesce(action_text,'')));
 
-INSERT INTO categories (name) VALUES
-  ('Presepe'), ('Fumetti'), ('Attrezzi'), ('Riviste'), ('Cantina')
-ON CONFLICT (name) DO NOTHING;
+INSERT INTO categories (name, parent_id, level)
+SELECT v.name, NULL, 1
+FROM (VALUES ('Presepe'), ('Fumetti'), ('Attrezzi'), ('Riviste'), ('Cantina')) AS v(name)
+WHERE NOT EXISTS (SELECT 1 FROM categories c WHERE c.parent_id IS NULL AND lower(c.name) = lower(v.name));
