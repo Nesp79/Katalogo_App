@@ -7,34 +7,19 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#2563eb" />
   <link rel="manifest" href="/manifest.webmanifest" />
-  <title>App Catalogo — Cloud</title>
+  <title>App Catalogo v4 — Cloud</title>
   <style>
     :root {
-      --bg:#f1f5f9;
-      --surface:#ffffff;
-      --sidebar-1:#0b1120;
-      --sidebar-2:#1e293b;
-      --primary:#2563eb;
-      --primary-2:#1d4ed8;
-      --border:#e2e8f0;
-      --muted:#64748b;
-      --danger:#dc2626;
-      --warn:#d97706;
-      --ok:#16a34a;
+      --bg:#f1f5f9; --surface:#ffffff; --sidebar-1:#0b1120; --sidebar-2:#1e293b;
+      --primary:#2563eb; --primary-2:#1d4ed8; --border:#e2e8f0; --muted:#64748b;
+      --danger:#dc2626; --warn:#d97706; --ok:#16a34a;
     }
     * { box-sizing:border-box; }
     body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:#0f172a; display:flex; min-height:100vh; }
     aside {
-      width:268px;
-      background:linear-gradient(180deg,var(--sidebar-1) 0%,var(--sidebar-2) 100%);
-      color:#e2e8f0;
-      position:fixed;
-      inset:0 auto 0 0;
-      z-index:40;
-      transition:transform .22s ease;
-      display:flex;
-      flex-direction:column;
-      box-shadow:4px 0 24px rgba(15,23,42,.18);
+      width:270px; background:linear-gradient(180deg,var(--sidebar-1) 0%,var(--sidebar-2) 100%);
+      color:#e2e8f0; position:fixed; inset:0 auto 0 0; z-index:40; transition:transform .22s ease;
+      display:flex; flex-direction:column; box-shadow:4px 0 24px rgba(15,23,42,.18);
     }
     .brand { padding:20px 18px; display:flex; align-items:center; gap:12px; border-bottom:1px solid rgba(255,255,255,.09); }
     .brand-badge { width:38px; height:38px; border-radius:10px; background:linear-gradient(135deg,#3b82f6,#1d4ed8); display:grid; place-items:center; font-size:1.15rem; }
@@ -42,60 +27,67 @@
     .brand-sub { font-size:.75rem; color:#94a3b8; }
     nav { padding:14px 12px; display:flex; flex-direction:column; gap:6px; flex:1; }
     nav button {
-      border:0; background:transparent; color:#cbd5e1; padding:12px 14px; border-radius:10px;
-      text-align:left; cursor:pointer; font-size:.94rem; display:flex; align-items:center; justify-content:space-between;
-      transition:all .15s ease;
+      border:0; background:transparent; color:#cbd5e1; padding:11px 14px; border-radius:10px;
+      text-align:left; cursor:pointer; font-size:.93rem; display:flex; align-items:center; justify-content:space-between;
     }
     nav button:hover { background:rgba(255,255,255,.08); color:#fff; }
-    nav button.active { background:linear-gradient(90deg,var(--primary),var(--primary-2)); color:#fff; font-weight:600; box-shadow:0 4px 12px rgba(37,99,235,.35); }
+    nav button.active { background:linear-gradient(90deg,var(--primary),var(--primary-2)); color:#fff; font-weight:600; }
     .pill-warn { background:#fef3c7; color:#92400e; font-size:.75rem; font-weight:700; padding:2px 7px; border-radius:999px; }
-    .main { margin-left:268px; flex:1; min-width:0; }
+    .main { margin-left:270px; flex:1; min-width:0; }
     header {
-      background:rgba(255,255,255,.92); backdrop-filter:blur(8px);
-      border-bottom:1px solid var(--border); padding:14px 22px;
-      display:flex; align-items:center; justify-content:space-between; position:sticky; top:0; z-index:20;
+      background:rgba(255,255,255,.92); backdrop-filter:blur(8px); border-bottom:1px solid var(--border);
+      padding:14px 22px; display:flex; align-items:center; justify-content:space-between; gap:10px; position:sticky; top:0; z-index:20;
     }
     .menu-btn { display:none; border:1px solid var(--border); background:#fff; border-radius:8px; padding:7px 11px; font-size:1rem; }
-    .content { padding:22px; max-width:1240px; margin:0 auto; }
-    .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:14px; margin-bottom:18px; }
+    .content { padding:22px; max-width:1280px; margin:0 auto; }
+    .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:14px; margin-bottom:18px; }
     .stat { background:#fff; border:1px solid var(--border); border-radius:14px; padding:16px; }
     .stat .lbl { font-size:.8rem; color:var(--muted); }
     .stat .val { font-size:1.7rem; font-weight:700; margin-top:4px; }
     .stat.alert .val { color:var(--warn); }
-    .card { background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:18px; margin-bottom:16px; box-shadow:0 1px 2px rgba(15,23,42,.04); }
+    .card { background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:18px; margin-bottom:16px; }
     .grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
     .full { grid-column:1/-1; }
     .qty-box { max-width:120px; }
     label { display:block; font-size:.8rem; color:var(--muted); font-weight:600; margin-bottom:5px; }
     input, select, textarea { width:100%; padding:10px 11px; border:1px solid var(--border); border-radius:9px; font-size:.92rem; background:#fff; }
+    .tabs { display:flex; gap:8px; margin-bottom:16px; border-bottom:1px solid var(--border); padding-bottom:10px; flex-wrap:wrap; }
+    .tab-btn { border:1px solid var(--border); background:#f8fafc; padding:8px 14px; border-radius:9px; cursor:pointer; font-weight:600; }
+    .tab-btn.active { background:var(--primary); color:#fff; border-color:var(--primary); }
     .check-row { display:flex; align-items:center; gap:8px; padding:9px 12px; border:1px solid var(--border); border-radius:9px; background:#f8fafc; }
     .check-row input[type="checkbox"] { width:auto; transform:scale(1.15); }
     .action-box { display:grid; grid-template-columns:auto 1fr; gap:10px; align-items:center; padding:10px 12px; border:1px solid var(--border); border-radius:10px; background:#f8fafc; }
-    .btn { border:1px solid var(--border); background:#fff; padding:9px 13px; border-radius:9px; cursor:pointer; font-size:.9rem; font-weight:500; }
+    .btn { border:1px solid var(--border); background:#fff; padding:8px 12px; border-radius:9px; cursor:pointer; font-size:.88rem; font-weight:500; }
     .btn:disabled { opacity:.6; cursor:not-allowed; }
     .btn-primary { background:var(--primary); border-color:var(--primary); color:#fff; }
     .btn-danger { color:var(--danger); border-color:#fecaca; background:#fef2f2; }
     .table-wrap { overflow-x:auto; }
-    table { width:100%; border-collapse:collapse; font-size:.89rem; }
+    table { width:100%; border-collapse:collapse; font-size:.88rem; }
     th, td { text-align:left; padding:10px; border-bottom:1px solid var(--border); vertical-align:top; }
-    th { font-size:.76rem; text-transform:uppercase; color:var(--muted); letter-spacing:.03em; }
-    .thumb { width:52px; height:52px; object-fit:cover; border-radius:8px; border:1px solid var(--border); cursor:pointer; }
-    .chip { display:inline-block; padding:3px 9px; border-radius:999px; background:#eff6ff; color:#1d4ed8; font-size:.77rem; margin:2px; cursor:pointer; border:0; }
+    th { font-size:.75rem; text-transform:uppercase; color:var(--muted); }
+    .thumb { width:54px; height:54px; object-fit:cover; border-radius:8px; border:1px solid var(--border); cursor:pointer; }
+    .photo-grid { display:flex; flex-wrap:wrap; gap:10px; margin-top:10px; }
+    .photo-card { border:2px solid var(--border); border-radius:10px; padding:8px; width:148px; background:#f8fafc; }
+    .photo-card.primary { border-color:var(--primary); background:#eff6ff; }
+    .photo-card img { width:100%; height:92px; object-fit:cover; border-radius:7px; cursor:pointer; }
+    .chip { display:inline-block; padding:3px 9px; border-radius:999px; background:#eff6ff; color:#1d4ed8; font-size:.76rem; margin:2px; cursor:pointer; border:0; }
     .chip.active { background:var(--primary); color:#fff; }
-    .badge-check { display:inline-block; padding:2px 8px; border-radius:999px; background:#fef3c7; color:#92400e; font-size:.76rem; font-weight:600; }
+    .badge-check { display:inline-block; padding:2px 8px; border-radius:999px; background:#fef3c7; color:#92400e; font-size:.75rem; font-weight:600; }
+    .badge-exp { display:inline-block; padding:2px 8px; border-radius:999px; background:#fee2e2; color:#991b1b; font-size:.75rem; font-weight:600; }
+    .badge-soon { display:inline-block; padding:2px 8px; border-radius:999px; background:#ffedd5; color:#9a3412; font-size:.75rem; font-weight:600; }
     .banner { display:none; padding:11px 14px; border-radius:10px; margin-bottom:14px; font-size:.9rem; }
     .banner.err { display:block; background:#fef2f2; color:var(--danger); border:1px solid #fecaca; }
     .banner.ok { display:block; background:#f0fdf4; color:var(--ok); border:1px solid #bbf7d0; }
-    .lightbox { display:none; position:fixed; inset:0; background:rgba(2,6,23,.86); z-index:90; align-items:center; justify-content:center; padding:20px; }
-    .lightbox.open { display:flex; }
-    .lightbox img { max-width:95vw; max-height:88vh; border-radius:12px; box-shadow:0 20px 60px rgba(0,0,0,.5); }
+    .modal { display:none; position:fixed; inset:0; background:rgba(2,6,23,.86); z-index:90; align-items:center; justify-content:center; padding:18px; }
+    .modal.open { display:flex; }
+    .modal-box { background:#fff; border-radius:14px; padding:18px; max-width:520px; width:100%; }
+    .lightbox img { max-width:95vw; max-height:88vh; border-radius:12px; }
     @media (max-width:860px) {
       aside { transform:translateX(-100%); }
       aside.open { transform:translateX(0); }
       .main { margin-left:0; }
       .menu-btn { display:inline-block; }
-      .grid { grid-template-columns:1fr; }
-      .action-box { grid-template-columns:1fr; }
+      .grid, .action-box { grid-template-columns:1fr; }
     }
   </style>
 </head>
@@ -105,7 +97,7 @@
       <div class="brand-badge">📦</div>
       <div>
         <div class="brand-title">App Catalogo</div>
-        <div class="brand-sub">Cloud • Neon • Render</div>
+        <div class="brand-sub">v4 • Cloud • PWA</div>
       </div>
     </div>
     <nav>
@@ -114,6 +106,7 @@
       <button data-v="nuovo" onclick="openForm()"><span>➕ Nuovo Oggetto</span></button>
       <button data-v="luoghi" onclick="setView('luoghi')"><span>📍 Luoghi (4 livelli)</span></button>
       <button data-v="classi" onclick="setView('classi')"><span>🏷️ Classificazioni (2 liv.)</span></button>
+      <button data-v="export" onclick="setView('export')"><span>💾 Esporta / Backup</span></button>
       <button data-v="pin" onclick="setView('pin')"><span>🔐 PIN Accesso</span></button>
     </nav>
   </aside>
@@ -124,7 +117,10 @@
         <button class="menu-btn" onclick="document.getElementById('sidebar').classList.toggle('open')">☰</button>
         <strong id="title">Dashboard</strong>
       </div>
-      <button class="btn btn-primary" onclick="openForm()">+ Nuovo oggetto</button>
+      <div style="display:flex;gap:8px;">
+        <button class="btn" onclick="openScanner()">📷 Scansione</button>
+        <button class="btn btn-primary" onclick="openForm()">+ Nuovo oggetto</button>
+      </div>
     </header>
 
     <div class="content">
@@ -135,32 +131,39 @@
         <div class="stats">
           <div class="stat"><div class="lbl">Oggetti censiti</div><div class="val" id="stItems">0</div></div>
           <div class="stat alert"><div class="lbl">Controllo attivo (azione)</div><div class="val" id="stCheck">0</div></div>
-          <div class="stat"><div class="lbl">Luoghi (nodi)</div><div class="val" id="stLocs">0</div></div>
-          <div class="stat"><div class="lbl">Classificazioni</div><div class="val" id="stCats">0</div></div>
+          <div class="stat alert"><div class="lbl">Scaduti / Entro 30gg</div><div class="val" id="stExpiry">0</div></div>
+          <div class="stat"><div class="lbl">Luoghi / Classificazioni</div><div class="val" id="stLocCat">0 / 0</div></div>
         </div>
         <div class="card">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
             <h3 style="margin:0;">Oggetti con Controllo attivo</h3>
-            <button class="btn" onclick="goCheckFilter()">Vedi tutti in Archivio</button>
+            <button class="btn" onclick="goCheckFilter()">Vedi in Archivio</button>
           </div>
           <div class="table-wrap">
             <table>
-              <thead><tr><th>Foto</th><th>Oggetto</th><th>Luogo</th><th>Azione da fare</th><th>Data Controllo</th></tr></thead>
+              <thead><tr><th>Foto</th><th>Oggetto</th><th>Luogo</th><th>Azione</th><th>Controllo</th></tr></thead>
               <tbody id="dashCheckBody"></tbody>
             </table>
           </div>
         </div>
       </section>
 
-      <!-- ARCHIVIO & RICERCA -->
+      <!-- ARCHIVIO -->
       <section id="v-oggetti" class="card" style="display:none;">
-        <div class="grid" style="grid-template-columns:2fr 1fr 1fr auto;margin-bottom:10px;align-items:center;">
-          <input id="q" type="search" placeholder="Cerca oggetto, descrizione, note, azione, tag..." oninput="renderItems()" />
+        <div class="grid" style="grid-template-columns:2fr 1fr 1fr 1fr auto;margin-bottom:10px;align-items:center;">
+          <input id="q" type="search" placeholder="Cerca oggetto, descrizione, note, azione, barcode, tag..." oninput="renderItems()" />
           <select id="fCat" onchange="renderItems()"></select>
           <select id="fLoc" onchange="renderItems()"></select>
+          <select id="fExp" onchange="renderItems()">
+            <option value="">Tutte le scadenze</option>
+            <option value="expired">Scaduti</option>
+            <option value="soon30">In scadenza (30 gg)</option>
+            <option value="has_exp">Con data scadenza</option>
+            <option value="warranty">Con garanzia attiva</option>
+          </select>
           <label class="check-row" style="margin:0;">
             <input type="checkbox" id="fCheck" onchange="renderItems()" />
-            <span>Solo Controllo attivo</span>
+            <span>Solo Azione</span>
           </label>
         </div>
         <div id="tagBar" style="margin-bottom:12px;"></div>
@@ -174,8 +177,9 @@
                 <th>Oggetto &amp; Descrizione</th>
                 <th>Classificazione</th>
                 <th>Qtà</th>
+                <th>Scadenza / Garanzia</th>
                 <th>Controllo &amp; Azione</th>
-                <th>Note / Tag</th>
+                <th>Barcode / Allegati</th>
                 <th>Azioni</th>
               </tr>
             </thead>
@@ -184,63 +188,76 @@
         </div>
       </section>
 
-      <!-- FORM NUOVO / MODIFICA -->
+      <!-- FORM NUOVO / MODIFICA CON TAB -->
       <section id="v-nuovo" class="card" style="display:none;">
         <h3 id="formTitle" style="margin-top:0;">Nuovo oggetto</h3>
-        <form id="itemForm" onsubmit="saveItem(event)" class="grid">
+        <div class="tabs">
+          <button type="button" class="tab-btn active" data-tab="gen" onclick="setFormTab('gen')">1. Generale</button>
+          <button type="button" class="tab-btn" data-tab="det" onclick="setFormTab('det')">2. Scadenze, Garanzia, Foto &amp; Barcode</button>
+        </div>
+
+        <form id="itemForm" onsubmit="saveItem(event)">
           <input type="hidden" id="itemId" />
-          <input type="hidden" id="itemImageData" />
 
-          <!-- 1. Luogo -->
-          <div class="full"><label>Luogo (fino a 4 livelli)</label><select id="itemLoc"></select></div>
-
-          <!-- 2. Oggetto -->
-          <div><label>Oggetto *</label><input id="itemType" required placeholder="Es. Fumetti, Casa presepio" /></div>
-
-          <!-- 3. Descrizione -->
-          <div><label>Descrizione *</label><input id="itemDesc" required placeholder="Es. Casa presepio torre alta, del 2020" /></div>
-
-          <!-- 4. Classificazione -->
-          <div><label>Classificazione (fino a 2 livelli)</label><select id="itemCat"></select></div>
-
-          <!-- 5. Quantità (compatto) -->
-          <div class="qty-box"><label>Quantità</label><input id="itemQty" type="number" min="1" value="1" /></div>
-
-          <!-- 6. Note -->
-          <div class="full"><label>Note</label><textarea id="itemNotes"></textarea></div>
-
-          <!-- 7. Tag -->
-          <div class="full"><label>Tag (separati da virgola)</label><input id="itemTags" placeholder="natale, 2020, garage" /></div>
-
-          <!-- Data inserimento (sola lettura su modifica) -->
-          <div><label>Data inserimento</label><input id="itemCreatedAt" type="text" readonly value="Automatica al salvataggio" /></div>
-
-          <!-- Data Controllo -->
-          <div><label>Data Controllo</label><input id="itemCheckDate" type="date" /></div>
-
-          <!-- Flag Controllo + testo azione -->
-          <div class="full">
-            <label>Controllo / Azione</label>
-            <div class="action-box">
-              <label style="display:flex;align-items:center;gap:8px;margin:0;white-space:nowrap;color:#0f172a;">
-                <input id="itemNeedsCheck" type="checkbox" style="width:auto;transform:scale(1.15);" />
-                <span><strong>Flag Azione</strong></span>
-              </label>
-              <input id="itemActionText" type="text" placeholder="Cosa deve essere fatto (es. riparare tetto, controllare scadenza...)" />
+          <!-- TAB 1: GENERALE -->
+          <div id="tab-gen" class="grid">
+            <div class="full"><label>Luogo (fino a 4 livelli)</label><select id="itemLoc"></select></div>
+            <div><label>Oggetto *</label><input id="itemType" required placeholder="Es. Trapano, Casa presepio" /></div>
+            <div><label>Descrizione *</label><input id="itemDesc" required placeholder="Es. Modello / dettagli" /></div>
+            <div><label>Classificazione (fino a 2 livelli)</label><select id="itemCat"></select></div>
+            <div class="qty-box"><label>Quantità</label><input id="itemQty" type="number" min="1" value="1" /></div>
+            <div class="full"><label>Note</label><textarea id="itemNotes"></textarea></div>
+            <div class="full"><label>Tag (separati da virgola)</label><input id="itemTags" placeholder="natale, 2020, garage" /></div>
+            <div><label>Data inserimento</label><input id="itemCreatedAt" type="text" readonly value="Automatica al salvataggio" /></div>
+            <div><label>Data Controllo</label><input id="itemCheckDate" type="date" /></div>
+            <div class="full">
+              <label>Controllo / Azione</label>
+              <div class="action-box">
+                <label style="display:flex;align-items:center;gap:8px;margin:0;white-space:nowrap;color:#0f172a;">
+                  <input id="itemNeedsCheck" type="checkbox" style="width:auto;transform:scale(1.15);" />
+                  <span><strong>Flag Azione</strong></span>
+                </label>
+                <input id="itemActionText" type="text" placeholder="Cosa deve essere fatto..." />
+              </div>
             </div>
           </div>
 
-          <!-- Immagine con anteprima -->
-          <div class="full">
-            <label>Immagine (clicca sull'anteprima per ingrandire)</label>
-            <input id="itemImageFile" type="file" accept="image/*" onchange="handleImageFile(event)" />
-            <div style="display:flex;align-items:center;gap:12px;margin-top:10px;">
-              <img id="itemImagePreview" class="thumb" style="display:none;width:72px;height:72px;" onclick="openLightbox(this.src)" />
-              <button type="button" class="btn btn-danger" id="clearImgBtn" style="display:none;" onclick="clearImage()">Rimuovi foto</button>
+          <!-- TAB 2: DETTAGLI, FOTO & BARCODE -->
+          <div id="tab-det" class="grid" style="display:none;">
+            <div><label>Scadenza</label><input id="itemExpiryDate" type="date" /></div>
+            <div><label>Garanzia fino al</label><input id="itemWarrantyUntil" type="date" /></div>
+            <div class="full"><label>Riferimento scontrino / fattura</label><input id="itemReceiptRef" placeholder="Es. Fattura 2026/142 - Unieuro" /></div>
+
+            <div class="full">
+              <label>Link a documenti / allegati (manuale PDF, scontrino, certificato)</label>
+              <div class="grid" style="grid-template-columns:1fr 2fr auto;margin-bottom:8px;">
+                <input id="attLabel" placeholder="Etichetta (es. Manuale PDF)" />
+                <input id="attUrl" type="url" placeholder="https://..." />
+                <button type="button" class="btn" onclick="addAttachment()">+ Aggiungi</button>
+              </div>
+              <div id="attList"></div>
+            </div>
+
+            <div>
+              <label>Barcode produttore (EAN / UPC)</label>
+              <div style="display:flex;gap:6px;">
+                <input id="itemBarcode" placeholder="Es. 8001234567890" />
+                <button type="button" class="btn" onclick="openScanner('form')">📷</button>
+              </div>
+            </div>
+            <div>
+              <label>Barcode interno (predisposizione futura)</label>
+              <input id="itemInternalBarcode" placeholder="Opzionale (es. INT-0001)" />
+            </div>
+
+            <div class="full">
+              <label>Foto multiple (seleziona quella Principale per l'anteprima)</label>
+              <input id="itemImageFiles" type="file" accept="image/*" multiple onchange="handleImageFiles(event)" />
+              <div id="photoGrid" class="photo-grid"></div>
             </div>
           </div>
 
-          <div class="full" style="display:flex;gap:8px;justify-content:flex-end;">
+          <div class="full" style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px;">
             <button type="button" class="btn" onclick="setView('oggetti')">Annulla</button>
             <button id="saveItemBtn" type="submit" class="btn btn-primary">Salva</button>
           </div>
@@ -252,27 +269,36 @@
         <h3 style="margin-top:0;">Luoghi (albero max 4 livelli)</h3>
         <form onsubmit="addLocation(event)" class="grid" style="margin-bottom:14px;">
           <select id="locParent"></select>
-          <input id="locName" required placeholder="Nome luogo (es. Mansarda, Libreria)" />
+          <input id="locName" required placeholder="Nome luogo" />
           <button id="addLocBtn" class="btn btn-primary full" type="submit">Aggiungi luogo</button>
         </form>
         <div id="locList"></div>
       </section>
 
-      <!-- CLASSIFICAZIONI (2 LIVELLI) -->
+      <!-- CLASSIFICAZIONI -->
       <section id="v-classi" class="card" style="display:none;">
         <h3 style="margin-top:0;">Classificazioni (albero max 2 livelli)</h3>
         <form onsubmit="addCategory(event)" class="grid" style="margin-bottom:14px;">
           <select id="catParent"></select>
-          <input id="catName" required placeholder="Nome classificazione (es. Presepe, Strutture)" />
+          <input id="catName" required placeholder="Nome classificazione" />
           <button id="addCatBtn" class="btn btn-primary full" type="submit">Aggiungi classificazione</button>
         </form>
         <div id="catList"></div>
       </section>
 
+      <!-- EXPORT / BACKUP -->
+      <section id="v-export" class="card" style="display:none;">
+        <h3 style="margin-top:0;">Esporta / Backup dati</h3>
+        <p style="color:var(--muted);">Scarica un salvataggio locale del catalogo (include luoghi, classificazioni, tag, allegati e foto in JSON, oppure tabella oggetti in CSV).</p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <button class="btn btn-primary" onclick="exportJson()">⬇️ Scarica Backup JSON completo</button>
+          <button class="btn" onclick="exportCsv()">⬇️ Scarica Oggetti CSV</button>
+        </div>
+      </section>
+
       <!-- PIN -->
       <section id="v-pin" class="card" style="display:none;">
         <h3 style="margin-top:0;">PIN di accesso</h3>
-        <p style="color:var(--muted);">Se hai configurato <code>APP_PIN</code> su Render, inseriscilo qui.</p>
         <div style="display:flex;gap:8px;">
           <input id="pinInput" type="password" placeholder="PIN" />
           <button class="btn btn-primary" onclick="savePin()">Salva PIN</button>
@@ -281,20 +307,40 @@
     </div>
   </div>
 
-  <div id="lightbox" class="lightbox" onclick="closeLightbox()">
+  <!-- LIGHTBOX -->
+  <div id="lightbox" class="modal lightbox" onclick="this.classList.remove('open')">
     <img id="lightboxImg" alt="Anteprima ingrandita" />
+  </div>
+
+  <!-- SCANNER BARCODE -->
+  <div id="scannerModal" class="modal">
+    <div class="modal-box">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <strong>Scansione Barcode</strong>
+        <button class="btn" onclick="closeScanner()">Chiudi</button>
+      </div>
+      <video id="scanVideo" style="width:100%;border-radius:10px;background:#000;max-height:300px;" playsinline muted></video>
+      <p id="scanStatus" style="font-size:.85rem;color:var(--muted);margin:8px 0;">Inquadra un codice a barre o inseriscilo manualmente:</p>
+      <div style="display:flex;gap:8px;">
+        <input id="scanManual" placeholder="Codice EAN / Barcode" />
+        <button class="btn btn-primary" onclick="applyScannedCode(document.getElementById('scanManual').value)">Usa</button>
+      </div>
+    </div>
   </div>
 
   <script>
     let data = { categories: [], locations: [], items: [] };
     let activeTag = '';
+    let formPhotos = [];
+    let formAttachments = [];
+    let scanTarget = 'search';
+    let scanStream = null;
+    let scanRaf = null;
+
     const TITLES = {
-      dashboard: 'Dashboard',
-      oggetti: 'Archivio & Ricerca',
-      nuovo: 'Nuovo Oggetto',
-      luoghi: 'Luoghi (4 livelli)',
-      classi: 'Classificazioni (2 livelli)',
-      pin: 'PIN Accesso'
+      dashboard: 'Dashboard', oggetti: 'Archivio & Ricerca', nuovo: 'Nuovo Oggetto',
+      luoghi: 'Luoghi (4 livelli)', classi: 'Classificazioni (2 livelli)',
+      export: 'Esporta / Backup', pin: 'PIN Accesso'
     };
 
     function openLightbox(src) {
@@ -302,30 +348,21 @@
       document.getElementById('lightboxImg').src = src;
       document.getElementById('lightbox').classList.add('open');
     }
-    function closeLightbox() { document.getElementById('lightbox').classList.remove('open'); }
-
     function showBanner(msg, type = 'ok') {
       const el = document.getElementById('banner');
-      el.textContent = msg;
-      el.className = 'banner ' + type;
+      el.textContent = msg; el.className = 'banner ' + type;
     }
     function clearBanner() {
       const el = document.getElementById('banner');
-      el.className = 'banner';
-      el.textContent = '';
+      el.className = 'banner'; el.textContent = '';
     }
     function getPin() { try { return (localStorage.getItem('cat_pin') || '').trim(); } catch { return ''; } }
 
     async function savePin() {
       const val = document.getElementById('pinInput').value.trim();
       try { localStorage.setItem('cat_pin', val); } catch {}
-      try {
-        await loadAll();
-        showBanner('PIN salvato e connessione verificata.', 'ok');
-        setView('dashboard');
-      } catch (e) {
-        showBanner(e.message || 'PIN non valido.', 'err');
-      }
+      try { await loadAll(); showBanner('PIN salvato.', 'ok'); setView('dashboard'); }
+      catch (e) { showBanner(e.message, 'err'); }
     }
 
     async function api(url, opts = {}) {
@@ -333,19 +370,14 @@
       const pin = getPin();
       if (pin) headers['x-app-pin'] = pin;
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 20000);
+      const timer = setTimeout(() => controller.abort(), 25000);
       try {
         const res = await fetch(url, { ...opts, headers, signal: controller.signal });
         if (res.status === 401) { setView('pin'); throw new Error('PIN non valido o mancante.'); }
         const body = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(body.error || ('Errore API (' + res.status + ')'));
         return body;
-      } catch (err) {
-        if (err.name === 'AbortError') throw new Error('Timeout del server, riprova.');
-        throw err;
-      } finally {
-        clearTimeout(timer);
-      }
+      } finally { clearTimeout(timer); }
     }
 
     async function loadAll() {
@@ -361,46 +393,68 @@
     function setView(v) {
       clearBanner();
       document.getElementById('title').textContent = TITLES[v] || 'App Catalogo';
-      ['dashboard','oggetti','nuovo','luoghi','classi','pin'].forEach(id => {
+      ['dashboard','oggetti','nuovo','luoghi','classi','export','pin'].forEach(id => {
         document.getElementById('v-' + id).style.display = id === v ? 'block' : 'none';
       });
       document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.dataset.v === v));
       document.getElementById('sidebar').classList.remove('open');
     }
 
-    function goCheckFilter() {
-      document.getElementById('fCheck').checked = true;
-      renderItems();
-      setView('oggetti');
+    function setFormTab(t) {
+      document.getElementById('tab-gen').style.display = t === 'gen' ? 'grid' : 'none';
+      document.getElementById('tab-det').style.display = t === 'det' ? 'grid' : 'none';
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === t));
+    }
+
+    function expiryStatus(expStr) {
+      if (!expStr) return null;
+      const today = new Date(); today.setHours(0,0,0,0);
+      const exp = new Date(expStr + 'T00:00:00');
+      const diffDays = Math.round((exp - today) / 86400000);
+      if (diffDays < 0) return 'expired';
+      if (diffDays <= 30) return 'soon30';
+      return 'ok';
+    }
+
+    function getPrimaryPhoto(item) {
+      const ph = Array.isArray(item.photos) ? item.photos : [];
+      const p = ph.find(x => x.is_primary) || ph[0];
+      return p ? p.data : (item.image_data || '');
     }
 
     function renderDashboard() {
       const checkItems = data.items.filter(i => Boolean(i.needs_check));
+      const expCount = data.items.filter(i => ['expired','soon30'].includes(expiryStatus(i.expiry_date))).length;
       document.getElementById('stItems').textContent = data.items.length;
       document.getElementById('stCheck').textContent = checkItems.length;
-      document.getElementById('stLocs').textContent = data.locations.length;
-      document.getElementById('stCats').textContent = data.categories.length;
+      document.getElementById('stExpiry').textContent = expCount;
+      document.getElementById('stLocCat').textContent = `${data.locations.length} / ${data.categories.length}`;
 
       const badge = document.getElementById('navCheckBadge');
       badge.textContent = checkItems.length;
       badge.style.display = checkItems.length ? 'inline-block' : 'none';
 
-      document.getElementById('dashCheckBody').innerHTML = checkItems.slice(0, 8).map(i => `
-        <tr>
-          <td>${i.image_data ? `<img class="thumb" src="${i.image_data}" onclick="openLightbox('${i.image_data}')" />` : '—'}</td>
+      document.getElementById('dashCheckBody').innerHTML = checkItems.slice(0, 8).map(i => {
+        const src = getPrimaryPhoto(i);
+        return `<tr>
+          <td>${src ? `<img class="thumb" src="${src}" onclick="openLightbox('${src}')" />` : '—'}</td>
           <td><strong>${esc(i.item_type)}</strong> — ${esc(i.description)}</td>
           <td>${esc(i.location_path || '')}</td>
           <td>${esc(i.action_text || 'Azione richiesta')}</td>
-          <td>${esc(i.check_date || 'Non impostata')}</td>
-        </tr>
-      `).join('') || '<tr><td colspan="5" style="color:var(--muted);">Nessun oggetto con Controllo attivo.</td></tr>';
+          <td>${esc(i.check_date || '—')}</td>
+        </tr>`;
+      }).join('') || '<tr><td colspan="5" style="color:var(--muted);">Nessun oggetto con Controllo attivo.</td></tr>';
+    }
+
+    function goCheckFilter() {
+      document.getElementById('fCheck').checked = true;
+      renderItems(); setView('oggetti');
     }
 
     function populateSelects() {
       const catOpts = data.categories.map(c => `<option value="${c.id}">${esc(c.full_path || c.name)}</option>`).join('');
       document.getElementById('itemCat').innerHTML = `<option value="">—</option>` + catOpts;
       document.getElementById('fCat').innerHTML = `<option value="">Tutte le classificazioni</option>` + catOpts;
-
       const catParents = data.categories.filter(c => (c.level || 1) < 2);
       document.getElementById('catParent').innerHTML = `<option value="">Livello 1 (Radice)</option>` +
         catParents.map(c => `<option value="${c.id}">L${c.level || 1}: ${esc(c.full_path || c.name)}</option>`).join('');
@@ -408,63 +462,18 @@
       const locOpts = data.locations.map(l => `<option value="${l.id}">${esc(l.full_path)}</option>`).join('');
       document.getElementById('itemLoc').innerHTML = `<option value="">—</option>` + locOpts;
       document.getElementById('fLoc').innerHTML = `<option value="">Tutti i luoghi</option>` + locOpts;
-
       const parents = data.locations.filter(l => l.level < 4);
       document.getElementById('locParent').innerHTML = `<option value="">Livello 1 (Radice)</option>` +
         parents.map(l => `<option value="${l.id}">L${l.level}: ${esc(l.full_path)}</option>`).join('');
-    }
-
-    function handleImageFile(ev) {
-      const file = ev.target.files?.[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        const img = new Image();
-        img.onload = () => {
-          const maxSide = 1100;
-          let { width, height } = img;
-          if (width > maxSide || height > maxSide) {
-            const ratio = Math.min(maxSide / width, maxSide / height);
-            width = Math.round(width * ratio);
-            height = Math.round(height * ratio);
-          }
-          const canvas = document.createElement('canvas');
-          canvas.width = width;
-          canvas.height = height;
-          canvas.getContext('2d').drawImage(img, 0, 0, width, height);
-          const compressed = canvas.toDataURL('image/jpeg', 0.78);
-          setImagePreview(compressed);
-        };
-        img.src = reader.result;
-      };
-      reader.readAsDataURL(file);
-    }
-
-    function setImagePreview(src) {
-      document.getElementById('itemImageData').value = src || '';
-      const preview = document.getElementById('itemImagePreview');
-      const clearBtn = document.getElementById('clearImgBtn');
-      if (src) {
-        preview.src = src;
-        preview.style.display = 'block';
-        clearBtn.style.display = 'inline-block';
-      } else {
-        preview.src = '';
-        preview.style.display = 'none';
-        clearBtn.style.display = 'none';
-      }
-    }
-
-    function clearImage() {
-      document.getElementById('itemImageFile').value = '';
-      setImagePreview('');
     }
 
     function renderItems() {
       const q = document.getElementById('q').value.trim().toLowerCase();
       const catId = document.getElementById('fCat').value;
       const locId = document.getElementById('fLoc').value;
+      const expFilter = document.getElementById('fExp').value;
       const onlyCheck = document.getElementById('fCheck').checked;
+      const todayIso = new Date().toISOString().slice(0, 10);
 
       const tags = [...new Set(data.items.flatMap(i => i.tags || []))].sort();
       document.getElementById('tagBar').innerHTML = tags.map(t =>
@@ -476,52 +485,140 @@
         if (catId && String(i.category_id) !== catId) return false;
         if (locId && String(i.location_id) !== locId) return false;
         if (activeTag && !(i.tags || []).includes(activeTag)) return false;
+        const st = expiryStatus(i.expiry_date);
+        if (expFilter === 'expired' && st !== 'expired') return false;
+        if (expFilter === 'soon30' && st !== 'soon30') return false;
+        if (expFilter === 'has_exp' && !i.expiry_date) return false;
+        if (expFilter === 'warranty' && (!i.warranty_until || i.warranty_until < todayIso)) return false;
         if (!q) return true;
-        return [i.item_type, i.description, i.notes, i.action_text, i.category_name, i.location_path, ...(i.tags||[])].join(' ').toLowerCase().includes(q);
+        return [
+          i.item_type, i.description, i.notes, i.action_text, i.category_name,
+          i.location_path, i.barcode, i.internal_barcode, i.receipt_ref, ...(i.tags||[])
+        ].join(' ').toLowerCase().includes(q);
       });
 
       document.getElementById('itemsBody').innerHTML = rows.map(i => {
+        const src = getPrimaryPhoto(i);
         const dt = i.created_at ? new Date(i.created_at).toLocaleDateString('it-IT') : '';
-        return `
-          <tr>
-            <td>${i.image_data ? `<img class="thumb" src="${i.image_data}" onclick="openLightbox('${i.image_data}')" />` : '—'}</td>
-            <td><span style="font-size:.82rem;color:var(--muted);">${esc(dt)}</span></td>
-            <td>${esc(i.location_path || '')}</td>
-            <td><strong>${esc(i.item_type)}</strong><br><span style="color:var(--muted)">${esc(i.description)}</span></td>
-            <td>${esc(i.category_name || '')}</td>
-            <td>${i.qty || 1}</td>
-            <td>
-              ${i.needs_check ? `<span class="badge-check">Azione</span>` : 'OK'}
-              ${i.action_text ? `<div style="margin-top:4px;font-size:.84rem;">${esc(i.action_text)}</div>` : ''}
-              ${i.check_date ? `<div style="font-size:.78rem;color:var(--muted);">${esc(i.check_date)}</div>` : ''}
-            </td>
-            <td>${esc(i.notes||'')}<br>${(i.tags||[]).map(t=>`<span class="chip">#${esc(t)}</span>`).join('')}</td>
-            <td style="white-space:nowrap;">
-              <button class="btn" onclick="editItem(${i.id})">Modifica</button>
-              <button class="btn btn-danger" onclick="delItem(${i.id})">Elimina</button>
-            </td>
-          </tr>
-        `;
-      }).join('') || '<tr><td colspan="9">Nessun oggetto trovato.</td></tr>';
+        const st = expiryStatus(i.expiry_date);
+        const expBadge = st === 'expired' ? '<span class="badge-exp">Scaduto</span> ' : (st === 'soon30' ? '<span class="badge-soon">≤30gg</span> ' : '');
+        const atts = (i.attachments || []).map(a => `<a href="${esc(a.url)}" target="_blank" rel="noopener">📎 ${esc(a.label || 'Doc')}</a>`).join('<br>');
+        return `<tr>
+          <td>${src ? `<img class="thumb" src="${src}" onclick="openLightbox('${src}')" />` : '—'}</td>
+          <td><span style="font-size:.8rem;color:var(--muted);">${esc(dt)}</span></td>
+          <td>${esc(i.location_path || '')}</td>
+          <td><strong>${esc(i.item_type)}</strong><br><span style="color:var(--muted)">${esc(i.description)}</span></td>
+          <td>${esc(i.category_name || '')}</td>
+          <td>${i.qty || 1}</td>
+          <td>
+            ${i.expiry_date ? `${expBadge}${esc(i.expiry_date)}<br>` : ''}
+            ${i.warranty_until ? `<span style="font-size:.78rem;color:var(--muted);">Garanzia: ${esc(i.warranty_until)}</span>` : ''}
+            ${i.receipt_ref ? `<br><span style="font-size:.76rem;color:var(--muted);">${esc(i.receipt_ref)}</span>` : ''}
+          </td>
+          <td>
+            ${i.needs_check ? '<span class="badge-check">Azione</span> ' : 'OK'}
+            ${i.action_text ? `<div style="font-size:.82rem;">${esc(i.action_text)}</div>` : ''}
+          </td>
+          <td style="font-size:.78rem;">
+            ${i.barcode ? `<div>🔢 ${esc(i.barcode)}</div>` : ''}
+            ${atts}
+          </td>
+          <td style="white-space:nowrap;">
+            <button class="btn" onclick="editItem(${i.id})">Modifica</button>
+            <button class="btn" onclick="duplicateItem(${i.id})">Duplica</button>
+            <button class="btn btn-danger" onclick="delItem(${i.id})">Elimina</button>
+          </td>
+        </tr>`;
+      }).join('') || '<tr><td colspan="10">Nessun oggetto trovato.</td></tr>';
+    }
+
+    function renderAttachmentsEditor() {
+      document.getElementById('attList').innerHTML = formAttachments.map((a, idx) => `
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 8px;border:1px solid var(--border);border-radius:8px;margin-bottom:6px;">
+          <a href="${esc(a.url)}" target="_blank" rel="noopener">📎 ${esc(a.label || a.url)}</a>
+          <button type="button" class="btn btn-danger" onclick="formAttachments.splice(${idx},1);renderAttachmentsEditor();">Rimuovi</button>
+        </div>
+      `).join('');
+    }
+
+    function addAttachment() {
+      const url = document.getElementById('attUrl').value.trim();
+      const label = document.getElementById('attLabel').value.trim();
+      if (!url) return;
+      formAttachments.push({ label: label || 'Allegato', url });
+      document.getElementById('attLabel').value = '';
+      document.getElementById('attUrl').value = '';
+      renderAttachmentsEditor();
+    }
+
+    function compressFile(file) {
+      return new Promise(resolve => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            const maxSide = 1100;
+            let { width, height } = img;
+            if (width > maxSide || height > maxSide) {
+              const r = Math.min(maxSide / width, maxSide / height);
+              width = Math.round(width * r); height = Math.round(height * r);
+            }
+            const c = document.createElement('canvas');
+            c.width = width; c.height = height;
+            c.getContext('2d').drawImage(img, 0, 0, width, height);
+            resolve(c.toDataURL('image/jpeg', 0.78));
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function handleImageFiles(ev) {
+      const files = [...(ev.target.files || [])];
+      for (const f of files) {
+        const compressed = await compressFile(f);
+        formPhotos.push({ id: 'ph-' + Date.now() + '-' + Math.random().toString(36).slice(2,6), data: compressed, is_primary: formPhotos.length === 0 });
+      }
+      ev.target.value = '';
+      renderPhotoGrid();
+    }
+
+    function setPrimaryPhoto(idx) {
+      formPhotos = formPhotos.map((p, i) => ({ ...p, is_primary: i === idx }));
+      renderPhotoGrid();
+    }
+
+    function removePhoto(idx) {
+      const wasPrimary = formPhotos[idx]?.is_primary;
+      formPhotos.splice(idx, 1);
+      if (wasPrimary && formPhotos.length) formPhotos[0].is_primary = true;
+      renderPhotoGrid();
+    }
+
+    function renderPhotoGrid() {
+      document.getElementById('photoGrid').innerHTML = formPhotos.map((p, idx) => `
+        <div class="photo-card ${p.is_primary ? 'primary' : ''}">
+          <img src="${p.data}" onclick="openLightbox('${p.data}')" />
+          <div style="display:flex;justify-content:space-between;gap:4px;margin-top:6px;">
+            <button type="button" class="btn" style="padding:4px 6px;font-size:.74rem;" onclick="setPrimaryPhoto(${idx})">${p.is_primary ? '★ Principale' : 'Usa princ.'}</button>
+            <button type="button" class="btn btn-danger" style="padding:4px 6px;font-size:.74rem;" onclick="removePhoto(${idx})">✕</button>
+          </div>
+        </div>
+      `).join('');
     }
 
     function openForm() {
       document.getElementById('itemForm').reset();
       document.getElementById('formTitle').textContent = 'Nuovo oggetto';
-      document.getElementById('title').textContent = 'Nuovo Oggetto';
       document.getElementById('itemId').value = '';
-      document.getElementById('itemLoc').value = '';
-      document.getElementById('itemType').value = '';
-      document.getElementById('itemDesc').value = '';
-      document.getElementById('itemCat').value = '';
       document.getElementById('itemQty').value = 1;
-      document.getElementById('itemNotes').value = '';
-      document.getElementById('itemTags').value = '';
       document.getElementById('itemCreatedAt').value = 'Automatica al salvataggio';
-      document.getElementById('itemCheckDate').value = '';
-      document.getElementById('itemNeedsCheck').checked = false;
-      document.getElementById('itemActionText').value = '';
-      clearImage();
+      formPhotos = [];
+      formAttachments = [];
+      renderPhotoGrid();
+      renderAttachmentsEditor();
+      setFormTab('gen');
       setView('nuovo');
     }
 
@@ -530,7 +627,6 @@
       if (!i) return;
       document.getElementById('itemForm').reset();
       document.getElementById('formTitle').textContent = 'Modifica ' + i.item_type;
-      document.getElementById('title').textContent = 'Modifica Oggetto';
       document.getElementById('itemId').value = i.id;
       document.getElementById('itemLoc').value = i.location_id || '';
       document.getElementById('itemType').value = i.item_type;
@@ -543,17 +639,23 @@
       document.getElementById('itemCheckDate').value = i.check_date || '';
       document.getElementById('itemNeedsCheck').checked = Boolean(i.needs_check);
       document.getElementById('itemActionText').value = i.action_text || '';
-      setImagePreview(i.image_data || '');
+      document.getElementById('itemExpiryDate').value = i.expiry_date || '';
+      document.getElementById('itemWarrantyUntil').value = i.warranty_until || '';
+      document.getElementById('itemReceiptRef').value = i.receipt_ref || '';
+      document.getElementById('itemBarcode').value = i.barcode || '';
+      document.getElementById('itemInternalBarcode').value = i.internal_barcode || '';
+      formPhotos = Array.isArray(i.photos) && i.photos.length ? i.photos.map(p => ({ ...p })) : (i.image_data ? [{ id: 'legacy', data: i.image_data, is_primary: true }] : []);
+      formAttachments = Array.isArray(i.attachments) ? i.attachments.map(a => ({ ...a })) : [];
+      renderPhotoGrid();
+      renderAttachmentsEditor();
+      setFormTab('gen');
       setView('nuovo');
     }
 
     async function saveItem(e) {
       e.preventDefault();
       const btn = document.getElementById('saveItemBtn');
-      const prev = btn.textContent;
-      btn.disabled = true;
-      btn.textContent = 'Salvataggio...';
-      clearBanner();
+      btn.disabled = true; clearBanner();
       try {
         const id = document.getElementById('itemId').value;
         const payload = {
@@ -567,18 +669,28 @@
           check_date: document.getElementById('itemCheckDate').value || null,
           needs_check: document.getElementById('itemNeedsCheck').checked,
           action_text: document.getElementById('itemActionText').value,
-          image_data: document.getElementById('itemImageData').value || null
+          expiry_date: document.getElementById('itemExpiryDate').value || null,
+          warranty_until: document.getElementById('itemWarrantyUntil').value || null,
+          receipt_ref: document.getElementById('itemReceiptRef').value,
+          attachments: formAttachments,
+          barcode: document.getElementById('itemBarcode').value,
+          internal_barcode: document.getElementById('itemInternalBarcode').value,
+          photos: formPhotos
         };
         await api(id ? `/api/items/${id}` : '/api/items', { method: id ? 'PUT' : 'POST', body: JSON.stringify(payload) });
         await loadAll();
         setView('oggetti');
         showBanner('Oggetto salvato.', 'ok');
-      } catch (err) {
-        showBanner(err.message || 'Errore durante il salvataggio.', 'err');
-      } finally {
-        btn.disabled = false;
-        btn.textContent = prev;
-      }
+      } catch (err) { showBanner(err.message, 'err'); }
+      finally { btn.disabled = false; }
+    }
+
+    async function duplicateItem(id) {
+      try {
+        await api(`/api/items/${id}/duplicate`, { method: 'POST' });
+        await loadAll();
+        showBanner('Oggetto duplicato.', 'ok');
+      } catch (err) { showBanner(err.message, 'err'); }
     }
 
     async function delItem(id) {
@@ -589,20 +701,12 @@
 
     async function addLocation(e) {
       e.preventDefault();
-      const btn = document.getElementById('addLocBtn');
-      btn.disabled = true;
       try {
-        await api('/api/locations', {
-          method: 'POST',
-          body: JSON.stringify({ parent_id: document.getElementById('locParent').value || null, name: document.getElementById('locName').value })
-        });
+        await api('/api/locations', { method: 'POST', body: JSON.stringify({ parent_id: document.getElementById('locParent').value || null, name: document.getElementById('locName').value }) });
         document.getElementById('locName').value = '';
-        await loadAll();
-        showBanner('Luogo aggiunto.', 'ok');
+        await loadAll(); showBanner('Luogo aggiunto.', 'ok');
       } catch (err) { showBanner(err.message, 'err'); }
-      finally { btn.disabled = false; }
     }
-
     function renderLocations() {
       document.getElementById('locList').innerHTML = data.locations.map(l =>
         `<div style="padding:8px;border-bottom:1px solid var(--border);margin-left:${(l.level-1)*14}px;display:flex;justify-content:space-between;">
@@ -611,31 +715,16 @@
         </div>`
       ).join('');
     }
-
-    async function delLoc(id) {
-      try { await api(`/api/locations/${id}`, { method: 'DELETE' }); await loadAll(); showBanner('Luogo eliminato.', 'ok'); }
-      catch (e) { showBanner(e.message, 'err'); }
-    }
+    async function delLoc(id) { try { await api(`/api/locations/${id}`, { method: 'DELETE' }); await loadAll(); } catch (e) { showBanner(e.message, 'err'); } }
 
     async function addCategory(e) {
       e.preventDefault();
-      const btn = document.getElementById('addCatBtn');
-      btn.disabled = true;
       try {
-        await api('/api/categories', {
-          method: 'POST',
-          body: JSON.stringify({
-            parent_id: document.getElementById('catParent').value || null,
-            name: document.getElementById('catName').value
-          })
-        });
+        await api('/api/categories', { method: 'POST', body: JSON.stringify({ parent_id: document.getElementById('catParent').value || null, name: document.getElementById('catName').value }) });
         document.getElementById('catName').value = '';
-        await loadAll();
-        showBanner('Classificazione aggiunta.', 'ok');
+        await loadAll(); showBanner('Classificazione aggiunta.', 'ok');
       } catch (err) { showBanner(err.message, 'err'); }
-      finally { btn.disabled = false; }
     }
-
     function renderCategories() {
       document.getElementById('catList').innerHTML = data.categories.map(c =>
         `<div style="padding:8px;border-bottom:1px solid var(--border);margin-left:${((c.level||1)-1)*18}px;display:flex;justify-content:space-between;">
@@ -644,10 +733,85 @@
         </div>`
       ).join('');
     }
+    async function delCat(id) { try { await api(`/api/categories/${id}`, { method: 'DELETE' }); await loadAll(); } catch (e) { showBanner(e.message, 'err'); } }
 
-    async function delCat(id) {
-      try { await api(`/api/categories/${id}`, { method: 'DELETE' }); await loadAll(); showBanner('Classificazione eliminata.', 'ok'); }
-      catch (e) { showBanner(e.message, 'err'); }
+    function downloadFile(filename, content, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = filename; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+    function exportJson() {
+      downloadFile(`catalogo-backup-${new Date().toISOString().slice(0,10)}.json`, JSON.stringify(data, null, 2), 'application/json');
+    }
+    function exportCsv() {
+      const cols = ['code','item_type','description','category_name','location_path','qty','expiry_date','warranty_until','receipt_ref','barcode','needs_check','action_text','notes'];
+      const escCsv = v => `"${String(v ?? '').replace(/"/g,'""')}"`;
+      const lines = [cols.join(','), ...data.items.map(i => cols.map(c => escCsv(i[c])).join(','))];
+      downloadFile(`catalogo-oggetti-${new Date().toISOString().slice(0,10)}.csv`, lines.join('
+'), 'text/csv;charset=utf-8');
+    }
+
+    async function openScanner(target = 'search') {
+      scanTarget = target;
+      document.getElementById('scanManual').value = '';
+      document.getElementById('scannerModal').classList.add('open');
+      const statusEl = document.getElementById('scanStatus');
+      if (!navigator.mediaDevices?.getUserMedia) {
+        statusEl.textContent = 'Fotocamera non disponibile: inserisci il codice manualmente.';
+        return;
+      }
+      try {
+        scanStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        const video = document.getElementById('scanVideo');
+        video.srcObject = scanStream;
+        await video.play();
+        if ('BarcodeDetector' in window) {
+          const detector = new BarcodeDetector({ formats: ['ean_13','ean_8','upc_a','upc_e','code_128','qr_code'] });
+          statusEl.textContent = 'Inquadra il codice a barre...';
+          const loop = async () => {
+            if (!scanStream) return;
+            try {
+              const codes = await detector.detect(video);
+              if (codes.length) { applyScannedCode(codes[0].rawValue); return; }
+            } catch {}
+            scanRaf = requestAnimationFrame(loop);
+          };
+          scanRaf = requestAnimationFrame(loop);
+        } else {
+          statusEl.textContent = 'Scansione automatica non supportata su questo browser: inserisci il codice.';
+        }
+      } catch {
+        statusEl.textContent = 'Permesso fotocamera negato: inserisci il codice manualmente.';
+      }
+    }
+
+    function applyScannedCode(val) {
+      const code = String(val || '').trim();
+      closeScanner();
+      if (!code) return;
+      if (scanTarget === 'form') {
+        document.getElementById('itemBarcode').value = code;
+        return;
+      }
+      const found = data.items.find(i => (i.barcode || '').trim() === code || (i.internal_barcode || '').trim() === code);
+      if (found) {
+        editItem(found.id);
+        showBanner(`Trovato: ${found.item_type}`, 'ok');
+      } else {
+        document.getElementById('q').value = code;
+        renderItems();
+        setView('oggetti');
+        showBanner(`Nessun oggetto con barcode ${code}, filtro applicato.`, 'err');
+      }
+    }
+
+    function closeScanner() {
+      if (scanRaf) cancelAnimationFrame(scanRaf);
+      scanRaf = null;
+      if (scanStream) { scanStream.getTracks().forEach(t => t.stop()); scanStream = null; }
+      document.getElementById('scannerModal').classList.remove('open');
     }
 
     function esc(s) { return String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
