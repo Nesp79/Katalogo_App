@@ -1,10 +1,7 @@
-# Katalogo_App v2 (GitHub + Neon + Render)
+# Katalogo_App v3 (GitHub + Neon + Render)
 
-Novità v2:
-- Campo `Tipologia` rinominato in `Oggetto` (`item_name` / `item_type` mantenuto in risposta per retrocompatibilità)
-- Ordine campi form: Luogo, Oggetto, Descrizione, Classificazione, Quantità (compatto), Note, Tag
-- Data inserimento (`created_at`), Data Controllo (`check_date`), flag Controllo (`needs_check` = azione richiesta)
-- Immagine (upload compresso base64/dataURL con anteprima e lightbox al clic)
-- Filtro rapido "Solo Controllo attivo" nella ricerca
-- Menù laterale più curato con badge conteggio azioni e Dashboard iniziale di riepilogo
-- Fix `getNextCode` in PostgreSQL con `regexp_match` (risolve `22P02`)
+Novità v3:
+- Testo azione (`action_text`) vicino al flag Controllo / Azione (nel form, nelle tabelle e nella ricerca)
+- Rimosso il codice `CAT-XXXX` dalla visualizzazione in tabella e dashboard (resta solo come chiave interna sul DB)
+- Cliccando su "Nuovo oggetto" (menu o pulsante in alto) si apre sempre in inserimento azzerando tutti i campi
+- Classificazione oggetti a 2 livelli (`parent_id` + `level` 1..2, con percorso completo e controllo eliminazione come i luoghi)
