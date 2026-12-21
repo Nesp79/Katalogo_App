@@ -318,7 +318,7 @@ app.post('/api/items', async (req, res) => {
             needs_check, action_text, check_date, expiry_date, warranty_until,
             receipt_ref, attachments, barcode, internal_barcode, photos, image_data
           ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::jsonb,$15,$16,$17::jsonb,$18)
-          RETUR *`,
+          RETURNING *`,
           [
             code,
             String(item_type).trim(),
