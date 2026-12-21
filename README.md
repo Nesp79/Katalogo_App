@@ -1,15 +1,10 @@
-# App Catalogo (GitHub + Neon + Render)
+# Katalogo_App v2 (GitHub + Neon + Render)
 
-Web app per catalogare oggetti con albero luoghi fino a 4 livelli, classificazioni, tag, note, ricerca multi-campo e PWA per iPhone/PC.
-
-## Avvio rapido locale
-1. Crea un database su Neon e copia la `DATABASE_URL`.
-2. Esegui `server/schema.sql` nel SQL Editor di Neon.
-3. Configura `server/.env` partendo da `server/.env.example`.
-4. Installa dipendenze e avvia:
-   ```bash
-   cd server
-   npm install
-   npm start
-   ```
-5. Apri `http://localhost:3000`.
+Novità v2:
+- Campo `Tipologia` rinominato in `Oggetto` (`item_name` / `item_type` mantenuto in risposta per retrocompatibilità)
+- Ordine campi form: Luogo, Oggetto, Descrizione, Classificazione, Quantità (compatto), Note, Tag
+- Data inserimento (`created_at`), Data Controllo (`check_date`), flag Controllo (`needs_check` = azione richiesta)
+- Immagine (upload compresso base64/dataURL con anteprima e lightbox al clic)
+- Filtro rapido "Solo Controllo attivo" nella ricerca
+- Menù laterale più curato con badge conteggio azioni e Dashboard iniziale di riepilogo
+- Fix `getNextCode` in PostgreSQL con `regexp_match` (risolve `22P02`)
