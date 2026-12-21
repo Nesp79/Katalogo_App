@@ -126,7 +126,6 @@
     <div class="content">
       <div id="banner" class="banner"></div>
 
-      <!-- DASHBOARD -->
       <section id="v-dashboard">
         <div class="stats">
           <div class="stat"><div class="lbl">Oggetti censiti</div><div class="val" id="stItems">0</div></div>
@@ -148,7 +147,6 @@
         </div>
       </section>
 
-      <!-- ARCHIVIO -->
       <section id="v-oggetti" class="card" style="display:none;">
         <div class="grid" style="grid-template-columns:2fr 1fr 1fr 1fr auto;margin-bottom:10px;align-items:center;">
           <input id="q" type="search" placeholder="Cerca oggetto, descrizione, note, azione, barcode, tag..." oninput="renderItems()" />
@@ -188,7 +186,6 @@
         </div>
       </section>
 
-      <!-- FORM NUOVO / MODIFICA CON TAB -->
       <section id="v-nuovo" class="card" style="display:none;">
         <h3 id="formTitle" style="margin-top:0;">Nuovo oggetto</h3>
         <div class="tabs">
@@ -199,7 +196,6 @@
         <form id="itemForm" onsubmit="saveItem(event)">
           <input type="hidden" id="itemId" />
 
-          <!-- TAB 1: GENERALE -->
           <div id="tab-gen" class="grid">
             <div class="full"><label>Luogo (fino a 4 livelli)</label><select id="itemLoc"></select></div>
             <div><label>Oggetto *</label><input id="itemType" required placeholder="Es. Trapano, Casa presepio" /></div>
@@ -222,7 +218,6 @@
             </div>
           </div>
 
-          <!-- TAB 2: DETTAGLI, FOTO & BARCODE -->
           <div id="tab-det" class="grid" style="display:none;">
             <div><label>Scadenza</label><input id="itemExpiryDate" type="date" /></div>
             <div><label>Garanzia fino al</label><input id="itemWarrantyUntil" type="date" /></div>
@@ -264,7 +259,6 @@
         </form>
       </section>
 
-      <!-- LUOGHI -->
       <section id="v-luoghi" class="card" style="display:none;">
         <h3 style="margin-top:0;">Luoghi (albero max 4 livelli)</h3>
         <form onsubmit="addLocation(event)" class="grid" style="margin-bottom:14px;">
@@ -275,7 +269,6 @@
         <div id="locList"></div>
       </section>
 
-      <!-- CLASSIFICAZIONI -->
       <section id="v-classi" class="card" style="display:none;">
         <h3 style="margin-top:0;">Classificazioni (albero max 2 livelli)</h3>
         <form onsubmit="addCategory(event)" class="grid" style="margin-bottom:14px;">
@@ -286,7 +279,6 @@
         <div id="catList"></div>
       </section>
 
-      <!-- EXPORT / BACKUP -->
       <section id="v-export" class="card" style="display:none;">
         <h3 style="margin-top:0;">Esporta / Backup dati</h3>
         <p style="color:var(--muted);">Scarica un salvataggio locale del catalogo (include luoghi, classificazioni, tag, allegati e foto in JSON, oppure tabella oggetti in CSV).</p>
@@ -296,7 +288,6 @@
         </div>
       </section>
 
-      <!-- PIN -->
       <section id="v-pin" class="card" style="display:none;">
         <h3 style="margin-top:0;">PIN di accesso</h3>
         <div style="display:flex;gap:8px;">
@@ -307,12 +298,10 @@
     </div>
   </div>
 
-  <!-- LIGHTBOX -->
   <div id="lightbox" class="modal lightbox" onclick="this.classList.remove('open')">
     <img id="lightboxImg" alt="Anteprima ingrandita" />
   </div>
 
-  <!-- SCANNER BARCODE -->
   <div id="scannerModal" class="modal">
     <div class="modal-box">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
@@ -434,16 +423,26 @@
       badge.textContent = checkItems.length;
       badge.style.display = checkItems.length ? 'inline-block' : 'none';
 
-      document.getElementById('dashCheckBody').innerHTML = checkItems.slice(0, 8).map(i => {
+      const tbody = document.getElementById('dashCheckBody');
+      tbody.innerHTML = '';
+      if (!checkItems.length) {
+        tbody.innerHTML = '<tr><td colspan="5" style="color:var(--muted);">Nessun oggetto con Controllo attivo.</td></tr>';
+        return;
+      }
+      checkItems.slice(0, 8).forEach(i => {
         const src = getPrimaryPhoto(i);
-        return `<tr>
-          <td>${src ? `<img class="thumb" src="${src}" onclick="openLightbox('${src}')" />` : '—'}</td>
-          <td><strong>${esc(i.item_type)}</strong> — ${esc(i.description)}</td>
-          <td>${esc(i.location_path || '')}</td>
-          <td>${esc(i.action_text || 'Azione richiesta')}</td>
-          <td>${esc(i.check_date || '—')}</td>
-        </tr>`;
-      }).join('') || '<tr><td colspan="5" style="color:var(--muted);">Nessun oggetto con Controllo attivo.</td></tr>';
+        const tr = document.createElement('tr');
+        const tdImg = document.createElement('td');
+        if (src) {
+          const img = document.createElement('img');
+          img.className = 'thumb'; img.src = src;
+          img.onclick = () => openLightbox(src);
+          tdImg.appendChild(img);
+        } else tdImg.textContent = '—';
+        tr.appendChild(tdImg);
+        tr.innerHTML += `<td><strong>${esc(i.item_type)}</strong> — ${esc(i.description)}</td><td>${esc(i.location_path || '')}</td><td>${esc(i.action_text || 'Azione richiesta')}</td><td>${esc(i.check_date || '—')}</td>`;
+        tbody.appendChild(tr);
+      });
     }
 
     function goCheckFilter() {
@@ -476,9 +475,16 @@
       const todayIso = new Date().toISOString().slice(0, 10);
 
       const tags = [...new Set(data.items.flatMap(i => i.tags || []))].sort();
-      document.getElementById('tagBar').innerHTML = tags.map(t =>
-        `<button class="chip ${activeTag===t?'active':''}" onclick="activeTag=activeTag==='${esc(t)}'?'':'${esc(t)}';renderItems();">#${esc(t)}</button>`
-      ).join('');
+      const tagBar = document.getElementById('tagBar');
+      tagBar.innerHTML = '';
+      tags.forEach(t => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'chip ' + (activeTag === t ? 'active' : '');
+        b.textContent = '#' + t;
+        b.onclick = () => { activeTag = activeTag === t ? '' : t; renderItems(); };
+        tagBar.appendChild(b);
+      });
 
       const rows = data.items.filter(i => {
         if (onlyCheck && !i.needs_check) return false;
@@ -497,14 +503,28 @@
         ].join(' ').toLowerCase().includes(q);
       });
 
-      document.getElementById('itemsBody').innerHTML = rows.map(i => {
+      const tbody = document.getElementById('itemsBody');
+      tbody.innerHTML = '';
+      if (!rows.length) {
+        tbody.innerHTML = '<tr><td colspan="10">Nessun oggetto trovato.</td></tr>';
+        return;
+      }
+      rows.forEach(i => {
         const src = getPrimaryPhoto(i);
         const dt = i.created_at ? new Date(i.created_at).toLocaleDateString('it-IT') : '';
         const st = expiryStatus(i.expiry_date);
         const expBadge = st === 'expired' ? '<span class="badge-exp">Scaduto</span> ' : (st === 'soon30' ? '<span class="badge-soon">≤30gg</span> ' : '');
         const atts = (i.attachments || []).map(a => `<a href="${esc(a.url)}" target="_blank" rel="noopener">📎 ${esc(a.label || 'Doc')}</a>`).join('<br>');
-        return `<tr>
-          <td>${src ? `<img class="thumb" src="${src}" onclick="openLightbox('${src}')" />` : '—'}</td>
+        const tr = document.createElement('tr');
+        const tdImg = document.createElement('td');
+        if (src) {
+          const img = document.createElement('img');
+          img.className = 'thumb'; img.src = src;
+          img.onclick = () => openLightbox(src);
+          tdImg.appendChild(img);
+        } else tdImg.textContent = '—';
+        tr.appendChild(tdImg);
+        tr.innerHTML += `
           <td><span style="font-size:.8rem;color:var(--muted);">${esc(dt)}</span></td>
           <td>${esc(i.location_path || '')}</td>
           <td><strong>${esc(i.item_type)}</strong><br><span style="color:var(--muted)">${esc(i.description)}</span></td>
@@ -527,9 +547,9 @@
             <button class="btn" onclick="editItem(${i.id})">Modifica</button>
             <button class="btn" onclick="duplicateItem(${i.id})">Duplica</button>
             <button class="btn btn-danger" onclick="delItem(${i.id})">Elimina</button>
-          </td>
-        </tr>`;
-      }).join('') || '<tr><td colspan="10">Nessun oggetto trovato.</td></tr>';
+          </td>`;
+        tbody.appendChild(tr);
+      });
     }
 
     function renderAttachmentsEditor() {
@@ -597,15 +617,23 @@
     }
 
     function renderPhotoGrid() {
-      document.getElementById('photoGrid').innerHTML = formPhotos.map((p, idx) => `
-        <div class="photo-card ${p.is_primary ? 'primary' : ''}">
-          <img src="${p.data}" onclick="openLightbox('${p.data}')" />
-          <div style="display:flex;justify-content:space-between;gap:4px;margin-top:6px;">
-            <button type="button" class="btn" style="padding:4px 6px;font-size:.74rem;" onclick="setPrimaryPhoto(${idx})">${p.is_primary ? '★ Principale' : 'Usa princ.'}</button>
-            <button type="button" class="btn btn-danger" style="padding:4px 6px;font-size:.74rem;" onclick="removePhoto(${idx})">✕</button>
-          </div>
-        </div>
-      `).join('');
+      const grid = document.getElementById('photoGrid');
+      grid.innerHTML = '';
+      formPhotos.forEach((p, idx) => {
+        const card = document.createElement('div');
+        card.className = 'photo-card ' + (p.is_primary ? 'primary' : '');
+        const img = document.createElement('img');
+        img.src = p.data;
+        img.onclick = () => openLightbox(p.data);
+        card.appendChild(img);
+        const bar = document.createElement('div');
+        bar.style.cssText = 'display:flex;justify-content:space-between;gap:4px;margin-top:6px;';
+        bar.innerHTML = `
+          <button type="button" class="btn" style="padding:4px 6px;font-size:.74rem;" onclick="setPrimaryPhoto(${idx})">${p.is_primary ? '★ Principale' : 'Usa princ.'}</button>
+          <button type="button" class="btn btn-danger" style="padding:4px 6px;font-size:.74rem;" onclick="removePhoto(${idx})">✕</button>`;
+        card.appendChild(bar);
+        grid.appendChild(card);
+      });
     }
 
     function openForm() {
@@ -749,8 +777,7 @@
       const cols = ['code','item_type','description','category_name','location_path','qty','expiry_date','warranty_until','receipt_ref','barcode','needs_check','action_text','notes'];
       const escCsv = v => `"${String(v ?? '').replace(/"/g,'""')}"`;
       const lines = [cols.join(','), ...data.items.map(i => cols.map(c => escCsv(i[c])).join(','))];
-      downloadFile(`catalogo-oggetti-${new Date().toISOString().slice(0,10)}.csv`, lines.join('
-'), 'text/csv;charset=utf-8');
+      downloadFile(`catalogo-oggetti-${new Date().toISOString().slice(0,10)}.csv`, lines.join('\n'), 'text/csv;charset=utf-8');
     }
 
     async function openScanner(target = 'search') {
