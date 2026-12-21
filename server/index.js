@@ -6,7 +6,7 @@ const { Pool } = require('pg');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
-const APP_PIN = process.env.APP_PIN || '';
+const APP_PIN = (process.env.APP_PIN || '').trim();
 
 if (!process.env.DATABASE_URL) {
   console.error('DATABASE_URL mancante');
@@ -19,22 +19,29 @@ const pool = new Pool({
 });
 
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: '8mb' }));
 
-// Autenticazione leggera opzionale via header x-app-pin
 app.use('/api', (req, res, next) => {
   if (!APP_PIN) return next();
-  const pin = req.header('x-app-pin') || '';
+  const pin = (req.header('x-app-pin') || '').trim();
   if (pin !== APP_PIN) {
     return res.status(401).json({ error: 'PIN non valido' });
   }
   next();
 });
 
+async function ensureColumns() {
+  await pool.query(`
+    ALTER TABLE items ADD COLUMN IF NOT EXISTS needs_check BOOLEAN NOT NULL DEFAULT FALSE;
+    ALTER TABLE items ADD COLUMN IF NOT EXISTS check_date DATE;
+    ALTER TABLE items ADD COLUMN IF NOT EXISTS image_data TEXT;
+  `);
+}
+
 async function getNextCode(client) {
   const { rows } = await client.query(`
     SELECT COALESCE(
-      MAX((regexp_match(code, '(\\d+)'))[1]::int),
+      MAX((regexp_match(code, '(\d+)'))[1]::int),
       0
     ) + 1 AS next_num
     FROM items
@@ -74,6 +81,9 @@ app.get('/api/bootstrap', async (req, res) => {
           i.id, i.code, i.item_type, i.description, i.notes, i.qty,
           i.category_id, c.name AS category_name,
           i.location_id, COALESCE(t.full_path, 'Non assegnato') AS location_path,
+          i.needs_check,
+          to_char(i.check_date, 'YYYY-MM-DD') AS check_date,
+          i.image_data,
           i.created_at,
           COALESCE(array_remove(array_agg(DISTINCT it.tag), NULL), '{}') AS tags
         FROM items i
@@ -154,16 +164,31 @@ app.delete('/api/locations/:id', async (req, res) => {
 });
 
 app.post('/api/items', async (req, res) => {
-  const { item_type, description, notes = '', qty = 1, category_id, location_id, tags = [] } = req.body;
-  if (!item_type || !description) return res.status(400).json({ error: 'Tipologia e descrizione obbligatorie' });
+  const {
+    item_type, description, notes = '', qty = 1,
+    category_id, location_id, needs_check = false, check_date = null,
+    image_data = null, tags = []
+  } = req.body;
+  if (!item_type || !description) return res.status(400).json({ error: 'Oggetto e descrizione obbligatori' });
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
     const code = await getNextCode(client);
     const { rows } = await client.query(
-      `INSERT INTO items (code, item_type, description, notes, qty, category_id, location_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
-      [code, item_type.trim(), description.trim(), (notes || '').trim(), Math.max(1, Number(qty) || 1), category_id || null, location_id || null]
+      `INSERT INTO items (code, item_type, description, notes, qty, category_id, location_id, needs_check, check_date, image_data)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING *`,
+      [
+        code,
+        String(item_type).trim(),
+        String(description).trim(),
+        String(notes || '').trim(),
+        Math.max(1, Number(qty) || 1),
+        category_id || null,
+        location_id || null,
+        Boolean(needs_check),
+        check_date || null,
+        image_data || null
+      ]
     );
     const item = rows[0];
     const cleanTags = [...new Set((Array.isArray(tags) ? tags : []).map(t => String(t).trim().toLowerCase()).filter(Boolean))];
@@ -183,14 +208,31 @@ app.post('/api/items', async (req, res) => {
 
 app.put('/api/items/:id', async (req, res) => {
   const id = Number(req.params.id);
-  const { item_type, description, notes = '', qty = 1, category_id, location_id, tags = [] } = req.body;
+  const {
+    item_type, description, notes = '', qty = 1,
+    category_id, location_id, needs_check = false, check_date = null,
+    image_data = null, tags = []
+  } = req.body;
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
     const { rows } = await client.query(
-      `UPDATE items SET item_type=$1, description=$2, notes=$3, qty=$4, category_id=$5, location_id=$6
-       WHERE id=$7 RETURNING *`,
-      [item_type.trim(), description.trim(), (notes || '').trim(), Math.max(1, Number(qty) || 1), category_id || null, location_id || null, id]
+      `UPDATE items
+       SET item_type=$1, description=$2, notes=$3, qty=$4, category_id=$5, location_id=$6,
+           needs_check=$7, check_date=$8, image_data=$9
+       WHERE id=$10 RETURNING *`,
+      [
+        String(item_type).trim(),
+        String(description).trim(),
+        String(notes || '').trim(),
+        Math.max(1, Number(qty) || 1),
+        category_id || null,
+        location_id || null,
+        Boolean(needs_check),
+        check_date || null,
+        image_data || null,
+        id
+      ]
     );
     if (!rows.length) {
       await client.query('ROLLBACK');
@@ -205,6 +247,7 @@ app.put('/api/items/:id', async (req, res) => {
     res.json({ ...rows[0], tags: cleanTags });
   } catch (err) {
     await client.query('ROLLBACK');
+    console.error(err);
     res.status(500).json({ error: 'Errore aggiornamento oggetto' });
   } finally {
     client.release();
@@ -221,4 +264,8 @@ app.get('*', (req, res) => {
   res.sendFile(path.join(__dirname, '..', 'public', 'index.html'));
 });
 
-app.listen(PORT, () => console.log(`App Catalogo in ascolto su porta ${PORT}`));
+ensureColumns()
+  .catch(err => console.error('Aviso migrazione colonne:', err.message))
+  .finally(() => {
+    app.listen(PORT, () => console.log(`App Catalogo v2 in ascolto su porta ${PORT}`));
+  });
