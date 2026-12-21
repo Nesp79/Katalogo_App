@@ -33,7 +33,10 @@ app.use('/api', (req, res, next) => {
 
 async function getNextCode(client) {
   const { rows } = await client.query(`
-    SELECT COALESCE(MAX(NULLIF(regexp_replace(code, '\D', '', 'g'), '')::int), 0) + 1 AS next_num
+    SELECT COALESCE(
+      MAX((regexp_match(code, '(\\d+)'))[1]::int),
+      0
+    ) + 1 AS next_num
     FROM items
   `);
   const num = rows[0]?.next_num || 1;
