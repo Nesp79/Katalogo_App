@@ -451,8 +451,8 @@
   </div>
 
   <!-- LIGHTBOX -->
-  <div id="lightbox" class="modal lightbox" onclick="this.classList.remove('open')">
-    <img id="lightboxImg" alt="Anteprima ingrandita" />
+  <div id="lightbox" class="modal lightbox" onclick="if(event.target===this)this.classList.remove('open')">
+    <img id="lightboxImg" alt="Anteprima ingrandita" onclick="this.closest('.modal').classList.remove('open')" />
   </div>
 
   <!-- SCANNER BARCODE -->
@@ -529,6 +529,21 @@
       data = await api('/api/bootstrap');
       populateSelects();
       renderDashboard();
+      const itemsBodyEl = document.getElementById('itemsBody');
+      if (itemsBodyEl && !itemsBodyEl.dataset.lbBound) {
+        itemsBodyEl.dataset.lbBound = '1';
+        itemsBodyEl.addEventListener('click', (ev) => {
+          const img = ev.target.closest('img.thumb');
+          if (!img) return;
+          ev.preventDefault();
+          ev.stopPropagation();
+          const row = img.closest('tr');
+          const id = Number(row?.dataset?.itemId || 0);
+          const item = data.items.find(x => x.id === id);
+          const photoSrc = (item && getPrimaryPhoto(item)) || img.dataset.lightboxSrc || img.currentSrc || img.src;
+          openLightbox(photoSrc);
+        });
+      }
       renderItems();
       renderContainersTable();
       populateContainerInspector();
@@ -787,11 +802,19 @@
         const atts = (i.attachments || []).map(a => `<a href="${esc(a.url)}" target="_blank" rel="noopener">📎 ${esc(a.label || 'Doc')}</a>`).join('<br>');
 
         const tr = document.createElement('tr');
+        tr.dataset.itemId = String(i.id);
         const tdImg = document.createElement('td');
         if (src) {
           const img = document.createElement('img');
-          img.className = 'thumb'; img.src = src;
-          img.addEventListener('click', (ev) => { ev.stopPropagation(); openLightbox(src); });
+          img.className = 'thumb';
+          img.src = src;
+          img.alt = i.item_type || 'Foto';
+          img.dataset.lightboxSrc = src;
+          img.addEventListener('click', (ev) => {
+            ev.preventDefault();
+            ev.stopPropagation();
+            openLightbox(src);
+          });
           tdImg.appendChild(img);
         } else tdImg.textContent = '—';
         tr.appendChild(tdImg);
@@ -858,12 +881,20 @@
         box.innerHTML = '<p style="color:var(--muted);">Seleziona o crea un contenitore per vederne il contenuto.</p>';
         return;
       }
+      const heroImg = box.querySelector('.cnt-hero-img');
+      if (heroImg) {
+        heroImg.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          openLightbox(c.image_data);
+        });
+      }
+
       const contained = data.items.filter(i => i.container_id === c.id);
       const cLogs = data.container_logs.filter(l => l.container_id === c.id);
 
       box.innerHTML = `
         <div class="cnt-hero">
-          ${c.image_data ? `<img src="${c.image_data}" onclick="openLightbox('${c.image_data}')" alt="${esc(c.description)}" />` : ''}
+          ${c.image_data ? `<img src="${c.image_data}" data-lightbox-src="${esc(c.image_data)}" class="cnt-hero-img" alt="${esc(c.description)}" />` : ''}
           <div style="flex:1;min-width:220px;">
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
               <span class="badge-cnt">${esc(c.code)}</span>
