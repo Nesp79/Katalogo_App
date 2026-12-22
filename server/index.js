@@ -151,6 +151,21 @@ function normalizePhotos(photos, fallbackImageData) {
   }));
 }
 
+function toJsonbParam(val) {
+  if (val === null || val === undefined || val === '') return '[]';
+  if (typeof val === 'string') {
+    const t = val.trim();
+    if (!t) return '[]';
+    try {
+      const parsed = JSON.parse(t);
+      return JSON.stringify(Array.isArray(parsed) ? parsed : []);
+    } catch {
+      return '[]';
+    }
+  }
+  return JSON.stringify(Array.isArray(val) ? val : []);
+}
+
 function normalizeAttachments(attachments) {
   if (!Array.isArray(attachments)) return [];
   return attachments
