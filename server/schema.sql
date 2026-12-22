@@ -14,6 +14,26 @@ CREATE TABLE IF NOT EXISTS locations (
   level INT NOT NULL CHECK (level BETWEEN 1 AND 4)
 );
 
+CREATE TABLE IF NOT EXISTS containers (
+  id SERIAL PRIMARY KEY,
+  code TEXT NOT NULL UNIQUE,
+  description TEXT NOT NULL,
+  container_type TEXT NOT NULL DEFAULT '',
+  location_id INT REFERENCES locations(id) ON DELETE RESTRICT,
+  image_data TEXT,
+  notes TEXT DEFAULT '',
+  created_at TIMESTAMPTZ DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS container_logs (
+  id SERIAL PRIMARY KEY,
+  container_id INT NOT NULL REFERENCES containers(id) ON DELETE CASCADE,
+  from_location_id INT REFERENCES locations(id) ON DELETE SET NULL,
+  to_location_id INT REFERENCES locations(id) ON DELETE SET NULL,
+  note TEXT DEFAULT '',
+  moved_at TIMESTAMPTZ DEFAULT now()
+);
+
 CREATE TABLE IF NOT EXISTS items (
   id SERIAL PRIMARY KEY,
   code TEXT NOT NULL UNIQUE,
@@ -23,7 +43,9 @@ CREATE TABLE IF NOT EXISTS items (
   qty INT NOT NULL DEFAULT 1 CHECK (qty >= 1),
   category_id INT REFERENCES categories(id) ON DELETE RESTRICT,
   location_id INT REFERENCES locations(id) ON DELETE RESTRICT,
+  container_id INT REFERENCES containers(id) ON DELETE SET NULL,
   needs_check BOOLEAN NOT NULL DEFAULT FALSE,
+  to_discard BOOLEAN NOT NULL DEFAULT FALSE,
   action_text TEXT DEFAULT '',
   check_date DATE,
   expiry_date DATE,

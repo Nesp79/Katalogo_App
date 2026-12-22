@@ -48,6 +48,26 @@ async function ensureSchema() {
       level INT NOT NULL CHECK (level BETWEEN 1 AND 4)
     );
 
+    CREATE TABLE IF NOT EXISTS containers (
+      id SERIAL PRIMARY KEY,
+      code TEXT NOT NULL UNIQUE,
+      description TEXT NOT NULL,
+      container_type TEXT NOT NULL DEFAULT '',
+      location_id INT REFERENCES locations(id) ON DELETE RESTRICT,
+      image_data TEXT,
+      notes TEXT DEFAULT '',
+      created_at TIMESTAMPTZ DEFAULT now()
+    );
+
+    CREATE TABLE IF NOT EXISTS container_logs (
+      id SERIAL PRIMARY KEY,
+      container_id INT NOT NULL REFERENCES containers(id) ON DELETE CASCADE,
+      from_location_id INT REFERENCES locations(id) ON DELETE SET NULL,
+      to_location_id INT REFERENCES locations(id) ON DELETE SET NULL,
+      note TEXT DEFAULT '',
+      moved_at TIMESTAMPTZ DEFAULT now()
+    );
+
     CREATE TABLE IF NOT EXISTS items (
       id SERIAL PRIMARY KEY,
       code TEXT NOT NULL UNIQUE,
@@ -57,7 +77,9 @@ async function ensureSchema() {
       qty INT NOT NULL DEFAULT 1 CHECK (qty >= 1),
       category_id INT REFERENCES categories(id) ON DELETE RESTRICT,
       location_id INT REFERENCES locations(id) ON DELETE RESTRICT,
+      container_id INT REFERENCES containers(id) ON DELETE SET NULL,
       needs_check BOOLEAN NOT NULL DEFAULT FALSE,
+  to_discard BOOLEAN NOT NULL DEFAULT FALSE,
       action_text TEXT DEFAULT '',
       check_date DATE,
       expiry_date DATE,
@@ -71,6 +93,8 @@ async function ensureSchema() {
       created_at TIMESTAMPTZ DEFAULT now()
     );
 
+    ALTER TABLE items ADD COLUMN IF NOT EXISTS container_id INT REFERENCES containers(id) ON DELETE SET NULL;
+    ALTER TABLE items ADD COLUMN IF NOT EXISTS to_discard BOOLEAN NOT NULL DEFAULT FALSE;
     ALTER TABLE items ADD COLUMN IF NOT EXISTS expiry_date DATE;
     ALTER TABLE items ADD COLUMN IF NOT EXISTS warranty_until DATE;
     ALTER TABLE items ADD COLUMN IF NOT EXISTS receipt_ref TEXT DEFAULT '';
@@ -87,16 +111,16 @@ async function ensureSchema() {
   `);
 }
 
-async function getNextCode(client, attempt = 0) {
+async function getNextCode(client, table, prefix, attempt = 0) {
   const { rows } = await client.query(`
     SELECT GREATEST(
       COALESCE(MAX((regexp_match(code, '(\d+)'))[1]::int), 0),
       COALESCE(MAX(id), 0)
     ) + 1 + $1 AS next_num
-    FROM items
+    FROM ${table}
   `, [attempt]);
   const num = rows[0]?.next_num || 1;
-  return 'CAT-' + String(num).padStart(4, '0');
+  return prefix + '-' + String(num).padStart(4, '0');
 }
 
 async function getLocationLevel(client, parentId) {
@@ -139,7 +163,7 @@ function normalizeAttachments(attachments) {
 
 app.get('/api/bootstrap', async (req, res) => {
   try {
-    const [catsRes, locsRes, itemsRes] = await Promise.all([
+    const [catsRes, locsRes, contsRes, logsRes, itemsRes] = await Promise.all([
       pool.query(`
         WITH RECURSIVE cat_tree AS (
           SELECT id, name, parent_id, level, name::text AS full_path
@@ -165,6 +189,41 @@ app.get('/api/bootstrap', async (req, res) => {
           SELECT id, name::text AS full_path FROM locations WHERE parent_id IS NULL
           UNION ALL
           SELECT l.id, loc_tree.full_path || ' › ' || l.name FROM locations l JOIN loc_tree ON l.parent_id = loc_tree.id
+        )
+        SELECT
+          c.id, c.code, c.description, c.container_type, c.location_id,
+          COALESCE(lt.full_path, 'Non assegnato') AS location_path,
+          c.image_data, COALESCE(c.notes, '') AS notes, c.created_at,
+          COUNT(i.id)::int AS item_count
+        FROM containers c
+        LEFT JOIN loc_tree lt ON lt.id = c.location_id
+        LEFT JOIN items i ON i.container_id = c.id
+        GROUP BY c.id, lt.full_path
+        ORDER BY c.id DESC
+      `),
+      pool.query(`
+        WITH RECURSIVE loc_tree AS (
+          SELECT id, name::text AS full_path FROM locations WHERE parent_id IS NULL
+          UNION ALL
+          SELECT l.id, loc_tree.full_path || ' › ' || l.name FROM locations l JOIN loc_tree ON l.parent_id = loc_tree.id
+        )
+        SELECT
+          cl.id, cl.container_id, c.code AS container_code, c.description AS container_desc,
+          cl.from_location_id, COALESCE(lf.full_path, 'Non assegnato') AS from_location_path,
+          cl.to_location_id, COALESCE(lt.full_path, 'Non assegnato') AS to_location_path,
+          COALESCE(cl.note, '') AS note, cl.moved_at
+        FROM container_logs cl
+        JOIN containers c ON c.id = cl.container_id
+        LEFT JOIN loc_tree lf ON lf.id = cl.from_location_id
+        LEFT JOIN loc_tree lt ON lt.id = cl.to_location_id
+        ORDER BY cl.moved_at DESC, cl.id DESC
+        LIMIT 250
+      `),
+      pool.query(`
+        WITH RECURSIVE loc_tree AS (
+          SELECT id, name::text AS full_path FROM locations WHERE parent_id IS NULL
+          UNION ALL
+          SELECT l.id, loc_tree.full_path || ' › ' || l.name FROM locations l JOIN loc_tree ON l.parent_id = loc_tree.id
         ),
         cat_tree AS (
           SELECT id, name::text AS full_path FROM categories WHERE parent_id IS NULL
@@ -175,7 +234,11 @@ app.get('/api/bootstrap', async (req, res) => {
           i.id, i.code, i.item_type, i.description, i.notes, i.qty,
           i.category_id, COALESCE(ct.full_path, '') AS category_name,
           i.location_id, COALESCE(lt.full_path, 'Non assegnato') AS location_path,
+          i.container_id,
+          COALESCE(cn.code, '') AS container_code,
+          COALESCE(cn.description, '') AS container_desc,
           i.needs_check,
+          i.to_discard,
           COALESCE(i.action_text, '') AS action_text,
           to_char(i.check_date, 'YYYY-MM-DD') AS check_date,
           to_char(i.expiry_date, 'YYYY-MM-DD') AS expiry_date,
@@ -191,8 +254,9 @@ app.get('/api/bootstrap', async (req, res) => {
         FROM items i
         LEFT JOIN cat_tree ct ON ct.id = i.category_id
         LEFT JOIN loc_tree lt ON lt.id = i.location_id
+        LEFT JOIN containers cn ON cn.id = i.container_id
         LEFT JOIN item_tags it ON it.item_id = i.id
-        GROUP BY i.id, ct.full_path, lt.full_path
+        GROUP BY i.id, ct.full_path, lt.full_path, cn.code, cn.description
         ORDER BY i.id DESC
       `)
     ]);
@@ -209,6 +273,8 @@ app.get('/api/bootstrap', async (req, res) => {
     res.json({
       categories: catsRes.rows,
       locations: locsRes.rows,
+      containers: contsRes.rows,
+      container_logs: logsRes.rows,
       items
     });
   } catch (err) {
@@ -217,6 +283,103 @@ app.get('/api/bootstrap', async (req, res) => {
   }
 });
 
+// --- CONTAINERS ---
+app.post('/api/containers', async (req, res) => {
+  const description = String(req.body.description || '').trim();
+  const container_type = String(req.body.container_type || '').trim();
+  const location_id = req.body.location_id ? Number(req.body.location_id) : null;
+  const image_data = req.body.image_data || null;
+  const notes = String(req.body.notes || '').trim();
+  if (!description) return res.status(400).json({ error: 'Descrizione contenitore obbligatoria' });
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const code = await getNextCode(client, 'containers', 'CNT', 0);
+    const { rows } = await client.query(
+      `INSERT INTO containers (code, description, container_type, location_id, image_data, notes)
+       VALUES ($1,$2,$3,$4,$5,$6) RETURNING *`,
+      [code, description, container_type, location_id, image_data, notes]
+    );
+    const created = rows[0];
+    if (location_id) {
+      await client.query(
+        `INSERT INTO container_logs (container_id, from_location_id, to_location_id, note)
+         VALUES ($1, NULL, $2, 'Posizionamento iniziale')`,
+        [created.id, location_id]
+      );
+    }
+    await client.query('COMMIT');
+    res.status(201).json(created);
+  } catch (err) {
+    await client.query('ROLLBACK');
+    console.error('Errore POST /api/containers:', err);
+    res.status(500).json({ error: 'Errore salvataggio contenitore' });
+  } finally {
+    client.release();
+  }
+});
+
+app.put('/api/containers/:id', async (req, res) => {
+  const id = Number(req.params.id);
+  const description = String(req.body.description || '').trim();
+  const container_type = String(req.body.container_type || '').trim();
+  const location_id = req.body.location_id ? Number(req.body.location_id) : null;
+  const image_data = req.body.image_data || null;
+  const notes = String(req.body.notes || '').trim();
+  const move_note = String(req.body.move_note || '').trim();
+  if (!description) return res.status(400).json({ error: 'Descrizione contenitore obbligatoria' });
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows: prevRows } = await client.query('SELECT location_id FROM containers WHERE id = $1 FOR UPDATE', [id]);
+    if (!prevRows.length) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Contenitore non trovato' });
+    }
+    const prevLoc = prevRows[0].location_id ? Number(prevRows[0].location_id) : null;
+
+    const { rows } = await client.query(
+      `UPDATE containers
+       SET description=$1, container_type=$2, location_id=$3, image_data=$4, notes=$5
+       WHERE id=$6 RETURNING *`,
+      [description, container_type, location_id, image_data, notes, id]
+    );
+
+    if (prevLoc !== location_id) {
+      await client.query(
+        `INSERT INTO container_logs (container_id, from_location_id, to_location_id, note)
+         VALUES ($1, $2, $3, $4)`,
+        [id, prevLoc, location_id, move_note || 'Spostamento contenitore']
+      );
+    }
+
+    await client.query('COMMIT');
+    res.json(rows[0]);
+  } catch (err) {
+    await client.query('ROLLBACK');
+    console.error('Errore PUT /api/containers/:id:', err);
+    res.status(500).json({ error: 'Errore aggiornamento contenitore' });
+  } finally {
+    client.release();
+  }
+});
+
+app.delete('/api/containers/:id', async (req, res) => {
+  try {
+    const { rows } = await pool.query('SELECT COUNT(*)::int AS cnt FROM items WHERE container_id = $1', [req.params.id]);
+    if ((rows[0]?.cnt || 0) > 0) {
+      return res.status(409).json({ error: `Impossibile eliminare: contiene ${rows[0].cnt} oggetti` });
+    }
+    await pool.query('DELETE FROM containers WHERE id = $1', [req.params.id]);
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(409).json({ error: 'Impossibile eliminare il contenitore' });
+  }
+});
+
+// --- CATEGORIES ---
 app.post('/api/categories', async (req, res) => {
   const name = (req.body.name || '').trim();
   const parentId = req.body.parent_id ? Number(req.body.parent_id) : null;
@@ -255,6 +418,7 @@ app.delete('/api/categories/:id', async (req, res) => {
   }
 });
 
+// --- LOCATIONS ---
 app.post('/api/locations', async (req, res) => {
   const name = (req.body.name || '').trim();
   const parentId = req.body.parent_id ? Number(req.body.parent_id) : null;
@@ -286,14 +450,15 @@ app.delete('/api/locations/:id', async (req, res) => {
     await pool.query('DELETE FROM locations WHERE id = $1', [req.params.id]);
     res.json({ ok: true });
   } catch (err) {
-    res.status(409).json({ error: 'Impossibile eliminare: ha sottolivelli o oggetti collegati' });
+    res.status(409).json({ error: 'Impossibile eliminare: ha sottolivelli, contenitori o oggetti collegati' });
   }
 });
 
+// --- ITEMS ---
 app.post('/api/items', async (req, res) => {
   const {
     item_type, description, notes = '', qty = 1,
-    category_id, location_id, needs_check = false, action_text = '',
+    category_id, location_id, container_id = null, needs_check = false, to_discard = false, action_text = '',
     check_date = null, expiry_date = null, warranty_until = null,
     receipt_ref = '', attachments = [], barcode = '', internal_barcode = '',
     photos = [], image_data = null, tags = []
@@ -311,14 +476,14 @@ app.post('/api/items', async (req, res) => {
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
         await client.query('BEGIN');
-        const code = await getNextCode(client, attempt);
+        const code = await getNextCode(client, 'items', 'CAT', attempt);
         const { rows } = await client.query(
           `INSERT INTO items (
-            code, item_type, description, notes, qty, category_id, location_id,
+            code, item_type, description, notes, qty, category_id, location_id, container_id,
             needs_check, action_text, check_date, expiry_date, warranty_until,
             receipt_ref, attachments, barcode, internal_barcode, photos, image_data
-          ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::jsonb,$15,$16,$17::jsonb,$18)
-          RETUR *`,
+          ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15::jsonb,$16,$17,$18::jsonb,$19)
+          RETURNING *`,
           [
             code,
             String(item_type).trim(),
@@ -327,7 +492,9 @@ app.post('/api/items', async (req, res) => {
             Math.max(1, Number(qty) || 1),
             category_id || null,
             location_id || null,
+            container_id || null,
             Boolean(needs_check),
+            Boolean(to_discard),
             String(action_text || '').trim(),
             check_date || null,
             expiry_date || null,
@@ -365,7 +532,7 @@ app.put('/api/items/:id', async (req, res) => {
   const id = Number(req.params.id);
   const {
     item_type, description, notes = '', qty = 1,
-    category_id, location_id, needs_check = false, action_text = '',
+    category_id, location_id, container_id = null, needs_check = false, to_discard = false, action_text = '',
     check_date = null, expiry_date = null, warranty_until = null,
     receipt_ref = '', attachments = [], barcode = '', internal_barcode = '',
     photos = [], image_data = null, tags = []
@@ -379,11 +546,11 @@ app.put('/api/items/:id', async (req, res) => {
     await client.query('BEGIN');
     const { rows } = await client.query(
       `UPDATE items SET
-        item_type=$1, description=$2, notes=$3, qty=$4, category_id=$5, location_id=$6,
-        needs_check=$7, action_text=$8, check_date=$9, expiry_date=$10, warranty_until=$11,
-        receipt_ref=$12, attachments=$13::jsonb, barcode=$14, internal_barcode=$15,
-        photos=$16::jsonb, image_data=$17
-       WHERE id=$18 RETURNING *`,
+        item_type=$1, description=$2, notes=$3, qty=$4, category_id=$5, location_id=$6, container_id=$7,
+        needs_check=$8, to_discard=$9, action_text=$10, check_date=$11, expiry_date=$12, warranty_until=$13,
+        receipt_ref=$14, attachments=$15::jsonb, barcode=$16, internal_barcode=$17,
+        photos=$18::jsonb, image_data=$19
+       WHERE id=$20 RETURNING *`,
       [
         String(item_type).trim(),
         String(description).trim(),
@@ -391,7 +558,9 @@ app.put('/api/items/:id', async (req, res) => {
         Math.max(1, Number(qty) || 1),
         category_id || null,
         location_id || null,
+        container_id || null,
         Boolean(needs_check),
+        Boolean(to_discard),
         String(action_text || '').trim(),
         check_date || null,
         expiry_date || null,
@@ -436,17 +605,17 @@ app.post('/api/items/:id/duplicate', async (req, res) => {
       return res.status(404).json({ error: 'Oggetto non trovato' });
     }
     const s = srcRows[0];
-    const code = await getNextCode(client, 0);
+    const code = await getNextCode(client, 'items', 'CAT', 0);
     const { rows } = await client.query(
       `INSERT INTO items (
-        code, item_type, description, notes, qty, category_id, location_id,
+        code, item_type, description, notes, qty, category_id, location_id, container_id,
         needs_check, action_text, check_date, expiry_date, warranty_until,
         receipt_ref, attachments, barcode, internal_barcode, photos, image_data
-      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::jsonb,$15,$16,$17::jsonb,$18)
-      RETUR *`,
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15::jsonb,$16,$17,$18::jsonb,$19)
+      RETURNING *`,
       [
-        code, s.item_type, `${s.description} (copia)`, s.notes, s.qty, s.category_id, s.location_id,
-        s.needs_check, s.action_text, s.check_date, s.expiry_date, s.warranty_until,
+        code, s.item_type, `${s.description} (copia)`, s.notes, s.qty, s.category_id, s.location_id, s.container_id,
+        s.needs_check, s.to_discard, s.action_text, s.check_date, s.expiry_date, s.warranty_until,
         s.receipt_ref, JSON.stringify(s.attachments || []), s.barcode, s.internal_barcode,
         JSON.stringify(s.photos || []), s.image_data
       ]
@@ -483,7 +652,7 @@ async function start() {
   } catch (err) {
     console.error('Errore migrazione schema:', err.message);
   }
-  app.listen(PORT, () => console.log(`App Catalogo v4 in ascolto su porta ${PORT}`));
+  app.listen(PORT, () => console.log(`App Catalogo v6 in ascolto su porta ${PORT}`));
 }
 
 start();
