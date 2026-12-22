@@ -949,6 +949,7 @@
       }
 
       const miniBody = document.getElementById('cntItemsMiniBody');
+      miniBody.innerHTML = '';
       if (!contained.length) {
         miniBody.innerHTML = '<tr><td colspan="7" style="color:var(--muted);">Contenitore vuoto.</td></tr>';
         return;
@@ -958,27 +959,51 @@
         const st = expiryStatus(i.expiry_date);
         const expBadge = st === 'expired' ? '<span class="badge-exp">Scaduto</span> ' : (st === 'soon30' ? '<span class="badge-soon">≤30gg</span> ' : '');
         const tr = document.createElement('tr');
+        tr.dataset.itemId = String(i.id);
         const tdImg = document.createElement('td');
         if (src) {
           const img = document.createElement('img');
-          img.className = 'thumb'; img.src = src;
-          img.addEventListener('click', (ev) => { ev.stopPropagation(); openLightbox(src); });
+          img.className = 'thumb';
+          img.src = src;
+          img.alt = i.item_type || 'Foto';
+          img.addEventListener('click', (ev) => {
+            ev.preventDefault();
+            ev.stopPropagation();
+            openLightbox(src);
+          });
           tdImg.appendChild(img);
         } else tdImg.textContent = '—';
         tr.appendChild(tdImg);
-        tr.innerHTML += `
-          <td><span style="font-size:.8rem;color:var(--muted);">${esc(i.code)}</span></td>
-          <td><strong>${esc(i.item_type)}</strong> — <span style="color:var(--muted);">${esc(i.description)}</span></td>
-          <td>${esc(i.category_name || '')}</td>
-          <td>${i.qty || 1}</td>
-          <td>
-            ${i.needs_check ? '<span class="badge-check">Azione</span> ' : ''}
-            ${i.expiry_date ? `${expBadge}${esc(i.expiry_date)}` : (!i.needs_check ? 'OK' : '')}
-          </td>
-          <td><button class="btn btn-primary" onclick="editItem(${i.id})">Modifica oggetto</button></td>
-        `;
+
+        const cells = [
+          `<span style="font-size:.8rem;color:var(--muted);">${esc(i.code)}</span>`,
+          `<strong>${esc(i.item_type)}</strong> — <span style="color:var(--muted);">${esc(i.description)}</span>`,
+          `${esc(i.category_name || '')}`,
+          `${i.qty || 1}`,
+          `${i.needs_check ? '<span class="badge-check">Azione</span> ' : ''}${i.expiry_date ? `${expBadge}${esc(i.expiry_date)}` : (!i.needs_check ? 'OK' : '')}`,
+          `<button class="btn btn-primary" onclick="editItem(${i.id})">Modifica oggetto</button>`
+        ];
+        cells.forEach(htmlCell => {
+          const td = document.createElement('td');
+          td.innerHTML = htmlCell;
+          tr.appendChild(td);
+        });
         miniBody.appendChild(tr);
       });
+      if (!miniBody.dataset.lbBound) {
+        miniBody.dataset.lbBound = '1';
+        miniBody.addEventListener('click', (ev) => {
+          const img = ev.target.closest('img.thumb');
+          if (!img) return;
+          ev.preventDefault();
+          ev.stopPropagation();
+          const row = img.closest('tr');
+          const id = Number(row?.dataset?.itemId || 0);
+          const item = data.items.find(x => x.id === id);
+          const photoSrc = (item && getPrimaryPhoto(item)) || img.currentSrc || img.src;
+          openLightbox(photoSrc);
+        });
+      }
     }
 
     function openFormInContainer(containerId) {
