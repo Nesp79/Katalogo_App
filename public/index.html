@@ -630,8 +630,6 @@
 
         tbody.appendChild(tr);
       });
-    }
-
 
       const dBody = document.getElementById('dashDiscardBody');
       dBody.innerHTML = '';
@@ -657,6 +655,7 @@
           dBody.appendChild(tr);
         });
       }
+    }
 
     function goDiscardFilter() {
       document.getElementById('fDiscard').checked = true;
@@ -1257,6 +1256,10 @@
       } catch (err) { showBanner(err.message, 'err'); }
     }
     function renderLocations() {
+      if (!data.locations.length) {
+        document.getElementById('locList').innerHTML = '<div style="padding:10px;color:var(--muted);">Nessun luogo inserito. Aggiungi il primo luogo (Livello 1).</div>';
+        return;
+      }
       document.getElementById('locList').innerHTML = data.locations.map(l =>
         `<div style="padding:8px;border-bottom:1px solid var(--border);margin-left:${(l.level-1)*14}px;display:flex;justify-content:space-between;">
           <span><strong>L${l.level}</strong> — ${esc(l.full_path)}</span>
@@ -1275,6 +1278,10 @@
       } catch (err) { showBanner(err.message, 'err'); }
     }
     function renderCategories() {
+      if (!data.categories.length) {
+        document.getElementById('catList').innerHTML = '<div style="padding:10px;color:var(--muted);">Nessuna classificazione inserita.</div>';
+        return;
+      }
       document.getElementById('catList').innerHTML = data.categories.map(c =>
         `<div style="padding:8px;border-bottom:1px solid var(--border);margin-left:${((c.level||1)-1)*18}px;display:flex;justify-content:space-between;">
           <span><strong>L${c.level || 1}</strong> — ${esc(c.full_path || c.name)}</span>
