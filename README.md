@@ -1,8 +1,8 @@
-# Katalogo_App v4 (GitHub + Neon + Render)
+# Katalogo_App v5 (GitHub + Neon + Render)
 
-Novità v4:
-- Form oggetto a tab: Generale e Dettagli (Scadenza, Garanzia fino al + rif. scontrino/fattura, Documenti/allegati, Barcode produttore + scansione fotocamera + predisposizione barcode interno)
-- Galleria multi-foto per oggetto con selezione della foto principale (usata in Dashboard e Archivio) e lightbox
-- Funzione Duplica oggetto
-- Filtri avanzati in Archivio (incluso filtro Scadenza: Scaduti, Entro 30 giorni, Con scadenza) e ricerca per barcode
-- Voce di menù Esporta / Backup (JSON completo e CSV oggetti)
+Novità v6 (include tutte le novità v5):
+- Anagrafica Contenitori (Descrizione, Tipologia, Ubicazione/Luogo, Immagine con anteprima/lightbox, Note)
+- Richiamo del Contenitore in fase di inserimento/modifica Oggetto
+- Ricerca e vista dedicata Contenitori con elenco sintetico degli oggetti contenuti e accesso diretto alla modifica dell'oggetto
+- Log spostamenti Contenitori (tracciamento Da Luogo -> A Luogo ad ogni cambio ubicazione del contenitore)
+- Flag promemoria "Sudicio" (to_discard, non distruttivo) sugli oggetti con filtro in Archivio, badge dedicato, elenco rapido in Dashboard e rimozione manuale solo a smaltimento avvenuto
