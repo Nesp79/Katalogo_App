@@ -497,7 +497,13 @@ app.post('/api/items', async (req, res) => {
             code, item_type, description, notes, qty, category_id, location_id, container_id,
             needs_check, to_discard, action_text, check_date, expiry_date, warranty_until,
             receipt_ref, attachments, barcode, internal_barcode, photos, image_data
-          ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15::jsonb,$16,$17,$18,$19::jsonb,$20)
+          ) VALUES (
+            $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,
+            CASE WHEN $15 IS NULL OR btrim($15) = '' THEN '[]'::jsonb ELSE $15::jsonb END,
+            $16,$17,$18,
+            CASE WHEN $19 IS NULL OR btrim($19) = '' THEN '[]'::jsonb ELSE $19::jsonb END,
+            $20
+          )
           RETURNING *`,
           [
             code,
@@ -537,6 +543,9 @@ app.post('/api/items', async (req, res) => {
     res.status(201).json({ ...item, tags: cleanTags });
   } catch (err) {
     console.error('Errore POST /api/items:', err);
+    if (err && err.code === '22P02') {
+      return res.status(400).json({ error: 'Formato JSON non valido in allegati o foto (22P02)' });
+    }
     res.status(500).json({ error: 'Errore salvataggio oggetto' });
   } finally {
     client.release();
@@ -563,8 +572,11 @@ app.put('/api/items/:id', async (req, res) => {
       `UPDATE items SET
         item_type=$1, description=$2, notes=$3, qty=$4, category_id=$5, location_id=$6, container_id=$7,
         needs_check=$8, to_discard=$9, action_text=$10, check_date=$11, expiry_date=$12, warranty_until=$13,
-        receipt_ref=$14, attachments=$15::jsonb, barcode=$16, internal_barcode=$17,
-        photos=$18::jsonb, image_data=$19
+        receipt_ref=$14,
+        attachments=CASE WHEN $15 IS NULL OR btrim($15) = '' THEN '[]'::jsonb ELSE $15::jsonb END,
+        barcode=$16, internal_barcode=$17,
+        photos=CASE WHEN $18 IS NULL OR btrim($18) = '' THEN '[]'::jsonb ELSE $18::jsonb END,
+        image_data=$19
        WHERE id=$20 RETURNING *`,
       [
         String(item_type).trim(),
