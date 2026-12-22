@@ -86,12 +86,18 @@
     .lightbox img { max-width:95vw; max-height:88vh; border-radius:12px; }
     .cnt-hero { display:flex; gap:16px; align-items:flex-start; flex-wrap:wrap; background:#f8fafc; border:1px solid var(--border); border-radius:12px; padding:14px; margin-bottom:14px; }
     .cnt-hero img { width:92px; height:92px; object-fit:cover; border-radius:10px; border:1px solid var(--border); cursor:pointer; }
+.filter-bar { display:flex; flex-direction:column; gap:10px; margin-bottom:14px; }
+    .filter-row-main { display:grid; grid-template-columns:2.2fr repeat(4, minmax(150px, 1fr)); gap:10px; }
+    .filter-row-flags { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; padding-top:4px; }
+    .filter-flags-left { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+    .filter-summary { font-size:.82rem; color:var(--muted); font-weight:600; }
+    @media (max-width:1050px) { .filter-row-main { grid-template-columns:repeat(2, minmax(0, 1fr)); } }
     @media (max-width:860px) {
       aside { transform:translateX(-100%); }
       aside.open { transform:translateX(0); }
       .main { margin-left:0; }
       .menu-btn { display:inline-block; }
-      .grid, .action-box { grid-template-columns:1fr; }
+      .grid, .action-box, .filter-row-main { grid-template-columns:1fr; }
     }
   </style>
 </head>
@@ -136,14 +142,14 @@
         <div class="stats">
           <div class="stat"><div class="lbl">Oggetti censiti</div><div class="val" id="stItems">0</div></div>
           <div class="stat"><div class="lbl">Contenitori</div><div class="val" id="stContainers">0</div></div>
-          <div class="stat alert"><div class="lbl">Controllo attivo (azione)</div><div class="val" id="stCheck">0</div></div>
-          <div class="stat alert"><div class="lbl">Sudicio (promemoria)</div><div class="val" id="stDiscard" style="color:var(--danger);">0</div></div>
+          <div class="stat alert"><div class="lbl">Da controllare</div><div class="val" id="stCheck">0</div></div>
+          <div class="stat alert"><div class="lbl">Da smaltire</div><div class="val" id="stDiscard" style="color:var(--danger);">0</div></div>
           <div class="stat alert"><div class="lbl">Scaduti / Entro 30gg</div><div class="val" id="stExpiry">0</div></div>
           <div class="stat"><div class="lbl">Luoghi / Classificazioni</div><div class="val" id="stLocCat">0 / 0</div></div>
         </div>
         <div class="card">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-            <h3 style="margin:0;">Oggetti con Controllo attivo</h3>
+            <h3 style="margin:0;">Oggetti da controllare</h3>
             <button class="btn" onclick="goCheckFilter()">Vedi in Archivio</button>
           </div>
           <div class="table-wrap">
@@ -155,7 +161,7 @@
         </div>
         <div class="card">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-            <h3 style="margin:0;">Oggetti marcati "Sudicio" (promemoria)</h3>
+            <h3 style="margin:0;">Oggetti da smaltire</h3>
             <button class="btn" onclick="goDiscardFilter()">Vedi in Archivio</button>
           </div>
           <div class="table-wrap">
@@ -169,26 +175,34 @@
 
       <!-- ARCHIVIO OGGETTI -->
       <section id="v-oggetti" class="card" style="display:none;">
-        <div class="grid" style="grid-template-columns:2fr 1fr 1fr 1fr 1fr auto;margin-bottom:10px;align-items:center;">
-          <input id="q" type="search" placeholder="Cerca oggetto, descrizione, note, azione, barcode, contenitore, tag..." oninput="renderItems()" />
-          <select id="fCat" onchange="renderItems()"></select>
-          <select id="fLoc" onchange="renderItems()"></select>
-          <select id="fCnt" onchange="renderItems()"></select>
-          <select id="fExp" onchange="renderItems()">
-            <option value="">Tutte le scadenze</option>
-            <option value="expired">Scaduti</option>
-            <option value="soon30">In scadenza (30 gg)</option>
-            <option value="has_exp">Con data scadenza</option>
-            <option value="warranty">Con garanzia attiva</option>
-          </select>
-          <label class="check-row" style="margin:0;">
-            <input type="checkbox" id="fCheck" onchange="renderItems()" />
-            <span>Solo Azione</span>
-          </label>
-          <label class="check-row" style="margin:0;border-color:#fecaca;background:#fef2f2;color:#991b1b;">
-            <input type="checkbox" id="fDiscard" onchange="renderItems()" />
-            <span>Sudicio</span>
-          </label>
+        <div class="filter-bar">
+          <div class="filter-row-main">
+            <input id="q" type="search" placeholder="Cerca oggetto, descrizione, note, azione, barcode, contenitore, tag..." oninput="renderItems()" />
+            <select id="fCat" onchange="renderItems()"></select>
+            <select id="fLoc" onchange="renderItems()"></select>
+            <select id="fCnt" onchange="renderItems()"></select>
+            <select id="fExp" onchange="renderItems()">
+              <option value="">Tutte le scadenze</option>
+              <option value="expired">Scaduti</option>
+              <option value="soon30">In scadenza (30 gg)</option>
+              <option value="has_exp">Con data scadenza</option>
+              <option value="warranty">Con garanzia attiva</option>
+            </select>
+          </div>
+          <div class="filter-row-flags">
+            <div class="filter-flags-left">
+              <label class="check-row" style="margin:0;">
+                <input type="checkbox" id="fCheck" onchange="renderItems()" />
+                <span>Da controllare</span>
+              </label>
+              <label class="check-row" style="margin:0;border-color:#fecaca;background:#fef2f2;color:#991b1b;">
+                <input type="checkbox" id="fDiscard" onchange="renderItems()" />
+                <span>Da smaltire</span>
+              </label>
+              <button type="button" class="btn" onclick="resetFilters()">Azzera filtri</button>
+            </div>
+            <div id="filterSummary" class="filter-summary"></div>
+          </div>
         </div>
         <div id="tagBar" style="margin-bottom:12px;"></div>
         <div class="table-wrap">
@@ -244,7 +258,7 @@
                   </label>
                   <label style="display:flex;align-items:center;gap:8px;margin:0;white-space:nowrap;color:#991b1b;">
                     <input id="itemToDiscard" type="checkbox" style="width:auto;transform:scale(1.15);" />
-                    <span><strong>Flag Sudicio</strong> (promemoria)</span>
+                    <span><strong>Flag Da smaltire</strong> (promemoria)</span>
                   </label>
                 </div>
                 <input id="itemActionText" type="text" placeholder="Cosa deve essere fatto..." />
@@ -622,7 +636,7 @@
       const dBody = document.getElementById('dashDiscardBody');
       dBody.innerHTML = '';
       if (!discardItems.length) {
-        dBody.innerHTML = '<tr><td colspan="5" style="color:var(--muted);">Nessun oggetto marcato come sudicio.</td></tr>';
+        dBody.innerHTML = '<tr><td colspan="5" style="color:var(--muted);">Nessun oggetto da smaltire.</td></tr>';
       } else {
         discardItems.slice(0, 8).forEach(i => {
           const src = getPrimaryPhoto(i);
@@ -688,6 +702,18 @@
       // Mantiene coerente la scelta manuale del luogo
     }
 
+    function resetFilters() {
+      document.getElementById('q').value = '';
+      document.getElementById('fCat').value = '';
+      document.getElementById('fLoc').value = '';
+      document.getElementById('fCnt').value = '';
+      document.getElementById('fExp').value = '';
+      document.getElementById('fCheck').checked = false;
+      document.getElementById('fDiscard').checked = false;
+      activeTag = '';
+      renderItems();
+    }
+
     function renderItems() {
       const q = document.getElementById('q').value.trim().toLowerCase();
       const catId = document.getElementById('fCat').value;
@@ -735,6 +761,13 @@
         ].join(' ').toLowerCase().includes(q);
       });
 
+      const summaryEl = document.getElementById('filterSummary');
+      if (summaryEl) {
+        const activeCount = [q, catId, locId, cntId, expFilter, onlyCheck, onlyDiscard, activeTag].filter(Boolean).length;
+        summaryEl.textContent = activeCount
+          ? `${rows.length} su ${data.items.length} oggetti (${activeCount} filtr${activeCount === 1 ? 'o' : 'i'} attiv${activeCount === 1 ? 'o' : 'i'})`
+          : `${rows.length} oggetti totali`;
+      }
       const tbody = document.getElementById('itemsBody');
       tbody.innerHTML = '';
       if (!rows.length) {
@@ -773,7 +806,7 @@
             ${i.receipt_ref ? `<br><span style="font-size:.76rem;color:var(--muted);">${esc(i.receipt_ref)}</span>` : ''}
           </td>
           <td>
-            ${i.to_discard ? '<span class="badge-trash">Sudicio</span> ' : ''}${i.needs_check ? '<span class="badge-check">Azione</span> ' : (!i.to_discard ? 'OK' : '')}
+            ${i.to_discard ? '<span class="badge-trash">Da smaltire</span> ' : ''}${i.needs_check ? '<span class="badge-check">Azione</span> ' : (!i.to_discard ? 'OK' : '')}
             ${i.action_text ? `<div style="font-size:.82rem;">${esc(i.action_text)}</div>` : ''}
           </td>
           <td style="font-size:.78rem;">
