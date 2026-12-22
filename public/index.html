@@ -7,7 +7,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#2563eb" />
   <link rel="manifest" href="/manifest.webmanifest" />
-  <title>App Catalogo v4 — Cloud</title>
+  <title>App Catalogo v6 — Cloud</title>
   <style>
     :root {
       --bg:#f1f5f9; --surface:#ffffff; --sidebar-1:#0b1120; --sidebar-2:#1e293b;
@@ -39,8 +39,8 @@
       padding:14px 22px; display:flex; align-items:center; justify-content:space-between; gap:10px; position:sticky; top:0; z-index:20;
     }
     .menu-btn { display:none; border:1px solid var(--border); background:#fff; border-radius:8px; padding:7px 11px; font-size:1rem; }
-    .content { padding:22px; max-width:1280px; margin:0 auto; }
-    .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:14px; margin-bottom:18px; }
+    .content { padding:22px; max-width:1320px; margin:0 auto; }
+    .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(175px,1fr)); gap:14px; margin-bottom:18px; }
     .stat { background:#fff; border:1px solid var(--border); border-radius:14px; padding:16px; }
     .stat .lbl { font-size:.8rem; color:var(--muted); }
     .stat .val { font-size:1.7rem; font-weight:700; margin-top:4px; }
@@ -75,6 +75,8 @@
     .badge-check { display:inline-block; padding:2px 8px; border-radius:999px; background:#fef3c7; color:#92400e; font-size:.75rem; font-weight:600; }
     .badge-exp { display:inline-block; padding:2px 8px; border-radius:999px; background:#fee2e2; color:#991b1b; font-size:.75rem; font-weight:600; }
     .badge-soon { display:inline-block; padding:2px 8px; border-radius:999px; background:#ffedd5; color:#9a3412; font-size:.75rem; font-weight:600; }
+    .badge-cnt { display:inline-block; padding:2px 8px; border-radius:999px; background:#e0e7ff; color:#3730a3; font-size:.75rem; font-weight:600; }
+    .badge-trash { display:inline-block; padding:2px 8px; border-radius:999px; background:#fee2e2; color:#991b1b; font-size:.75rem; font-weight:700; }
     .banner { display:none; padding:11px 14px; border-radius:10px; margin-bottom:14px; font-size:.9rem; }
     .banner.err { display:block; background:#fef2f2; color:var(--danger); border:1px solid #fecaca; }
     .banner.ok { display:block; background:#f0fdf4; color:var(--ok); border:1px solid #bbf7d0; }
@@ -82,6 +84,8 @@
     .modal.open { display:flex; }
     .modal-box { background:#fff; border-radius:14px; padding:18px; max-width:520px; width:100%; }
     .lightbox img { max-width:95vw; max-height:88vh; border-radius:12px; }
+    .cnt-hero { display:flex; gap:16px; align-items:flex-start; flex-wrap:wrap; background:#f8fafc; border:1px solid var(--border); border-radius:12px; padding:14px; margin-bottom:14px; }
+    .cnt-hero img { width:92px; height:92px; object-fit:cover; border-radius:10px; border:1px solid var(--border); cursor:pointer; }
     @media (max-width:860px) {
       aside { transform:translateX(-100%); }
       aside.open { transform:translateX(0); }
@@ -97,13 +101,14 @@
       <div class="brand-badge">📦</div>
       <div>
         <div class="brand-title">App Catalogo</div>
-        <div class="brand-sub">v4 • Cloud • PWA</div>
+        <div class="brand-sub">v6 • Contenitori &amp; Cloud</div>
       </div>
     </div>
     <nav>
       <button class="active" data-v="dashboard" onclick="setView('dashboard')"><span>📊 Dashboard</span></button>
       <button data-v="oggetti" onclick="setView('oggetti')"><span>🗂️ Archivio &amp; Ricerca</span><span id="navCheckBadge" class="pill-warn" style="display:none;">0</span></button>
       <button data-v="nuovo" onclick="openForm()"><span>➕ Nuovo Oggetto</span></button>
+      <button data-v="contenitori" onclick="setView('contenitori')"><span>📥 Contenitori &amp; Contenuto</span></button>
       <button data-v="luoghi" onclick="setView('luoghi')"><span>📍 Luoghi (4 livelli)</span></button>
       <button data-v="classi" onclick="setView('classi')"><span>🏷️ Classificazioni (2 liv.)</span></button>
       <button data-v="export" onclick="setView('export')"><span>💾 Esporta / Backup</span></button>
@@ -126,10 +131,13 @@
     <div class="content">
       <div id="banner" class="banner"></div>
 
+      <!-- DASHBOARD -->
       <section id="v-dashboard">
         <div class="stats">
           <div class="stat"><div class="lbl">Oggetti censiti</div><div class="val" id="stItems">0</div></div>
+          <div class="stat"><div class="lbl">Contenitori</div><div class="val" id="stContainers">0</div></div>
           <div class="stat alert"><div class="lbl">Controllo attivo (azione)</div><div class="val" id="stCheck">0</div></div>
+          <div class="stat alert"><div class="lbl">Sudicio (promemoria)</div><div class="val" id="stDiscard" style="color:var(--danger);">0</div></div>
           <div class="stat alert"><div class="lbl">Scaduti / Entro 30gg</div><div class="val" id="stExpiry">0</div></div>
           <div class="stat"><div class="lbl">Luoghi / Classificazioni</div><div class="val" id="stLocCat">0 / 0</div></div>
         </div>
@@ -140,18 +148,32 @@
           </div>
           <div class="table-wrap">
             <table>
-              <thead><tr><th>Foto</th><th>Oggetto</th><th>Luogo</th><th>Azione</th><th>Controllo</th></tr></thead>
+              <thead><tr><th>Foto</th><th>Oggetto</th><th>Luogo / Contenitore</th><th>Azione</th><th>Controllo</th></tr></thead>
               <tbody id="dashCheckBody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+            <h3 style="margin:0;">Oggetti marcati "Sudicio" (promemoria)</h3>
+            <button class="btn" onclick="goDiscardFilter()">Vedi in Archivio</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Foto</th><th>Oggetto</th><th>Luogo / Contenitore</th><th>Qtà</th><th>Azione</th></tr></thead>
+              <tbody id="dashDiscardBody"></tbody>
             </table>
           </div>
         </div>
       </section>
 
+      <!-- ARCHIVIO OGGETTI -->
       <section id="v-oggetti" class="card" style="display:none;">
-        <div class="grid" style="grid-template-columns:2fr 1fr 1fr 1fr auto;margin-bottom:10px;align-items:center;">
-          <input id="q" type="search" placeholder="Cerca oggetto, descrizione, note, azione, barcode, tag..." oninput="renderItems()" />
+        <div class="grid" style="grid-template-columns:2fr 1fr 1fr 1fr 1fr auto;margin-bottom:10px;align-items:center;">
+          <input id="q" type="search" placeholder="Cerca oggetto, descrizione, note, azione, barcode, contenitore, tag..." oninput="renderItems()" />
           <select id="fCat" onchange="renderItems()"></select>
           <select id="fLoc" onchange="renderItems()"></select>
+          <select id="fCnt" onchange="renderItems()"></select>
           <select id="fExp" onchange="renderItems()">
             <option value="">Tutte le scadenze</option>
             <option value="expired">Scaduti</option>
@@ -163,6 +185,10 @@
             <input type="checkbox" id="fCheck" onchange="renderItems()" />
             <span>Solo Azione</span>
           </label>
+          <label class="check-row" style="margin:0;border-color:#fecaca;background:#fef2f2;color:#991b1b;">
+            <input type="checkbox" id="fDiscard" onchange="renderItems()" />
+            <span>Sudicio</span>
+          </label>
         </div>
         <div id="tagBar" style="margin-bottom:12px;"></div>
         <div class="table-wrap">
@@ -171,7 +197,7 @@
               <tr>
                 <th>Foto</th>
                 <th>Inserito</th>
-                <th>Luogo</th>
+                <th>Luogo / Contenitore</th>
                 <th>Oggetto &amp; Descrizione</th>
                 <th>Classificazione</th>
                 <th>Qtà</th>
@@ -186,6 +212,7 @@
         </div>
       </section>
 
+      <!-- FORM NUOVO / MODIFICA OGGETTO -->
       <section id="v-nuovo" class="card" style="display:none;">
         <h3 id="formTitle" style="margin-top:0;">Nuovo oggetto</h3>
         <div class="tabs">
@@ -197,7 +224,8 @@
           <input type="hidden" id="itemId" />
 
           <div id="tab-gen" class="grid">
-            <div class="full"><label>Luogo (fino a 4 livelli)</label><select id="itemLoc"></select></div>
+            <div><label>Luogo (fino a 4 livelli)</label><select id="itemLoc" onchange="onItemLocationChange()"></select></div>
+            <div><label>Contenitore (opzionale)</label><select id="itemContainer" onchange="onItemContainerChange()"></select></div>
             <div><label>Oggetto *</label><input id="itemType" required placeholder="Es. Trapano, Casa presepio" /></div>
             <div><label>Descrizione *</label><input id="itemDesc" required placeholder="Es. Modello / dettagli" /></div>
             <div><label>Classificazione (fino a 2 livelli)</label><select id="itemCat"></select></div>
@@ -209,10 +237,16 @@
             <div class="full">
               <label>Controllo / Azione</label>
               <div class="action-box">
-                <label style="display:flex;align-items:center;gap:8px;margin:0;white-space:nowrap;color:#0f172a;">
-                  <input id="itemNeedsCheck" type="checkbox" style="width:auto;transform:scale(1.15);" />
-                  <span><strong>Flag Azione</strong></span>
-                </label>
+                <div style="display:flex;flex-direction:column;gap:6px;">
+                  <label style="display:flex;align-items:center;gap:8px;margin:0;white-space:nowrap;color:#0f172a;">
+                    <input id="itemNeedsCheck" type="checkbox" style="width:auto;transform:scale(1.15);" />
+                    <span><strong>Flag Azione</strong></span>
+                  </label>
+                  <label style="display:flex;align-items:center;gap:8px;margin:0;white-space:nowrap;color:#991b1b;">
+                    <input id="itemToDiscard" type="checkbox" style="width:auto;transform:scale(1.15);" />
+                    <span><strong>Flag Sudicio</strong> (promemoria)</span>
+                  </label>
+                </div>
                 <input id="itemActionText" type="text" placeholder="Cosa deve essere fatto..." />
               </div>
             </div>
@@ -259,6 +293,101 @@
         </form>
       </section>
 
+      <!-- CONTENITORI: ANAGRAFICA, RICERCA CONTENUTO E LOG SPOSTAMENTI -->
+      <section id="v-contenitori" style="display:none;">
+        <div class="tabs">
+          <button type="button" class="tab-btn active" data-ctab="inspect" onclick="setContainerTab('inspect')">1. Ricerca Contenitore &amp; Contenuto</button>
+          <button type="button" class="tab-btn" data-ctab="manage" onclick="setContainerTab('manage')">2. Anagrafica Contenitori (Nuovo / Modifica)</button>
+          <button type="button" class="tab-btn" data-ctab="logs" onclick="setContainerTab('logs')">3. Log Spostamenti Contenitori</button>
+        </div>
+
+        <!-- TAB 1: RICERCA PER CONTENITORE E CONTENUTO SINTETICO -->
+        <div id="ctab-inspect" class="card">
+          <div class="grid" style="grid-template-columns:1fr 2fr;margin-bottom:14px;">
+            <div>
+              <label>Filtra contenitori (descrizione, tipologia, luogo, codice)</label>
+              <input id="cntSearch" type="search" placeholder="Es. Scatola Natale, Garage..." oninput="populateContainerInspector()" />
+            </div>
+            <div>
+              <label>Seleziona Contenitore da ispezionare</label>
+              <select id="cntInspectSelect" onchange="renderContainerInspector()"></select>
+            </div>
+          </div>
+          <div id="cntInspectorBody"></div>
+        </div>
+
+        <!-- TAB 2: ANAGRAFICA CONTENITORI -->
+        <div id="ctab-manage" class="card" style="display:none;">
+          <h3 id="cntFormTitle" style="margin-top:0;">Nuovo Contenitore</h3>
+          <form id="cntForm" onsubmit="saveContainer(event)" class="grid" style="margin-bottom:18px;">
+            <input type="hidden" id="cntId" />
+            <div><label>Descrizione *</label><input id="cntDesc" required placeholder="Es. Scatola Presepe 01, Valigetta Bosch" /></div>
+            <div><label>Tipologia *</label><input id="cntType" required list="cntTypeSuggestions" placeholder="Es. Scatola plastica, Valigetta, Cassetta, Faldone" />
+              <datalist id="cntTypeSuggestions">
+                <option value="Scatola plastica"></option>
+                <option value="Scatola cartone"></option>
+                <option value="Valigetta"></option>
+                <option value="Cassetta attrezzi"></option>
+                <option value="Faldone / Raccoglitore"></option>
+                <option value="Contenitore ermetico"></option>
+              </datalist>
+            </div>
+            <div><label>Ubicazione (Luogo)</label><select id="cntLoc"></select></div>
+            <div><label>Nota spostamento (se cambi ubicazione)</label><input id="cntMoveNote" placeholder="Opzionale: motivo spostamento" /></div>
+            <div class="full"><label>Note contenitore</label><input id="cntNotes" placeholder="Dimensioni, colore, etichetta..." /></div>
+            <div class="full">
+              <label>Immagine identificativa contenitore</label>
+              <input id="cntImageFile" type="file" accept="image/*" onchange="handleContainerImage(event)" />
+              <div id="cntImagePreview" style="margin-top:8px;"></div>
+            </div>
+            <div class="full" style="display:flex;gap:8px;justify-content:flex-end;">
+              <button type="button" class="btn" onclick="resetContainerForm()">Pulisci</button>
+              <button id="saveCntBtn" type="submit" class="btn btn-primary">Salva Contenitore</button>
+            </div>
+          </form>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Foto</th>
+                  <th>Codice</th>
+                  <th>Descrizione</th>
+                  <th>Tipologia</th>
+                  <th>Ubicazione (Luogo)</th>
+                  <th>Oggetti</th>
+                  <th>Azioni</th>
+                </tr>
+              </thead>
+              <tbody id="cntTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- TAB 3: LOG SPOSTAMENTI CONTENITORI -->
+        <div id="ctab-logs" class="card" style="display:none;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:10px;flex-wrap:wrap;">
+            <h3 style="margin:0;">Storico Spostamenti Contenitori</h3>
+            <select id="cntLogFilter" style="max-width:340px;" onchange="renderContainerLogs()"></select>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Data / Ora</th>
+                  <th>Contenitore</th>
+                  <th>Da Luogo</th>
+                  <th>A Luogo</th>
+                  <th>Note</th>
+                </tr>
+              </thead>
+              <tbody id="cntLogsBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- LUOGHI -->
       <section id="v-luoghi" class="card" style="display:none;">
         <h3 style="margin-top:0;">Luoghi (albero max 4 livelli)</h3>
         <form onsubmit="addLocation(event)" class="grid" style="margin-bottom:14px;">
@@ -269,6 +398,7 @@
         <div id="locList"></div>
       </section>
 
+      <!-- CLASSIFICAZIONI -->
       <section id="v-classi" class="card" style="display:none;">
         <h3 style="margin-top:0;">Classificazioni (albero max 2 livelli)</h3>
         <form onsubmit="addCategory(event)" class="grid" style="margin-bottom:14px;">
@@ -279,15 +409,17 @@
         <div id="catList"></div>
       </section>
 
+      <!-- EXPORT / BACKUP -->
       <section id="v-export" class="card" style="display:none;">
         <h3 style="margin-top:0;">Esporta / Backup dati</h3>
-        <p style="color:var(--muted);">Scarica un salvataggio locale del catalogo (include luoghi, classificazioni, tag, allegati e foto in JSON, oppure tabella oggetti in CSV).</p>
+        <p style="color:var(--muted);">Scarica un salvataggio locale del catalogo (include luoghi, classificazioni, contenitori, log spostamenti, tag, allegati e foto in JSON, oppure tabella oggetti in CSV).</p>
         <div style="display:flex;gap:10px;flex-wrap:wrap;">
           <button class="btn btn-primary" onclick="exportJson()">⬇️ Scarica Backup JSON completo</button>
           <button class="btn" onclick="exportCsv()">⬇️ Scarica Oggetti CSV</button>
         </div>
       </section>
 
+      <!-- PIN -->
       <section id="v-pin" class="card" style="display:none;">
         <h3 style="margin-top:0;">PIN di accesso</h3>
         <div style="display:flex;gap:8px;">
@@ -298,10 +430,12 @@
     </div>
   </div>
 
+  <!-- LIGHTBOX -->
   <div id="lightbox" class="modal lightbox" onclick="this.classList.remove('open')">
     <img id="lightboxImg" alt="Anteprima ingrandita" />
   </div>
 
+  <!-- SCANNER BARCODE -->
   <div id="scannerModal" class="modal">
     <div class="modal-box">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
@@ -318,18 +452,19 @@
   </div>
 
   <script>
-    let data = { categories: [], locations: [], items: [] };
+    let data = { categories: [], locations: [], containers: [], container_logs: [], items: [] };
     let activeTag = '';
     let formPhotos = [];
     let formAttachments = [];
+    let cntImageData = null;
     let scanTarget = 'search';
     let scanStream = null;
     let scanRaf = null;
 
     const TITLES = {
       dashboard: 'Dashboard', oggetti: 'Archivio & Ricerca', nuovo: 'Nuovo Oggetto',
-      luoghi: 'Luoghi (4 livelli)', classi: 'Classificazioni (2 livelli)',
-      export: 'Esporta / Backup', pin: 'PIN Accesso'
+      contenitori: 'Contenitori & Contenuto', luoghi: 'Luoghi (4 livelli)',
+      classi: 'Classificazioni (2 livelli)', export: 'Esporta / Backup', pin: 'PIN Accesso'
     };
 
     function openLightbox(src) {
@@ -375,6 +510,9 @@
       populateSelects();
       renderDashboard();
       renderItems();
+      renderContainersTable();
+      populateContainerInspector();
+      renderContainerLogs();
       renderLocations();
       renderCategories();
     }
@@ -382,7 +520,7 @@
     function setView(v) {
       clearBanner();
       document.getElementById('title').textContent = TITLES[v] || 'App Catalogo';
-      ['dashboard','oggetti','nuovo','luoghi','classi','export','pin'].forEach(id => {
+      ['dashboard','oggetti','nuovo','contenitori','luoghi','classi','export','pin'].forEach(id => {
         document.getElementById('v-' + id).style.display = id === v ? 'block' : 'none';
       });
       document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.dataset.v === v));
@@ -392,7 +530,14 @@
     function setFormTab(t) {
       document.getElementById('tab-gen').style.display = t === 'gen' ? 'grid' : 'none';
       document.getElementById('tab-det').style.display = t === 'det' ? 'grid' : 'none';
-      document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === t));
+      document.querySelectorAll('#v-nuovo .tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === t));
+    }
+
+    function setContainerTab(t) {
+      ['inspect','manage','logs'].forEach(id => {
+        document.getElementById('ctab-' + id).style.display = id === t ? 'block' : 'none';
+      });
+      document.querySelectorAll('#v-contenitori .tab-btn').forEach(b => b.classList.toggle('active', b.dataset.ctab === t));
     }
 
     function expiryStatus(expStr) {
@@ -411,10 +556,21 @@
       return p ? p.data : (item.image_data || '');
     }
 
+    function getEffectiveLocationPath(item) {
+      if (item.container_id) {
+        const c = data.containers.find(x => x.id === item.container_id);
+        if (c && c.location_path && c.location_path !== 'Non assegnato') return c.location_path;
+      }
+      return item.location_path || 'Non assegnato';
+    }
+
     function renderDashboard() {
       const checkItems = data.items.filter(i => Boolean(i.needs_check));
+      const discardItems = data.items.filter(i => Boolean(i.to_discard));
       const expCount = data.items.filter(i => ['expired','soon30'].includes(expiryStatus(i.expiry_date))).length;
       document.getElementById('stItems').textContent = data.items.length;
+      document.getElementById('stDiscard').textContent = discardItems.length;
+      document.getElementById('stContainers').textContent = data.containers.length;
       document.getElementById('stCheck').textContent = checkItems.length;
       document.getElementById('stExpiry').textContent = expCount;
       document.getElementById('stLocCat').textContent = `${data.locations.length} / ${data.categories.length}`;
@@ -432,10 +588,11 @@
       checkItems.slice(0, 8).forEach(i => {
         const src = getPrimaryPhoto(i);
         const tr = document.createElement('tr');
+
         const tdImg = document.createElement('td');
         if (src) {
           const img = document.createElement('img');
-          img.className = 'thumb'; img.src = src; img.alt = i.item_type || 'Foto principale';
+          img.className = 'thumb'; img.src = src; img.alt = i.item_type || 'Foto';
           img.addEventListener('click', (ev) => { ev.stopPropagation(); openLightbox(src); });
           tdImg.appendChild(img);
         } else tdImg.textContent = '—';
@@ -446,7 +603,7 @@
         tr.appendChild(tdObj);
 
         const tdLoc = document.createElement('td');
-        tdLoc.textContent = i.location_path || '';
+        tdLoc.innerHTML = `${esc(getEffectiveLocationPath(i))}${i.container_desc ? `<br><span class="badge-cnt">📥 ${esc(i.container_code)} • ${esc(i.container_desc)}</span>` : ''}`;
         tr.appendChild(tdLoc);
 
         const tdAct = document.createElement('td');
@@ -461,6 +618,36 @@
       });
     }
 
+
+      const dBody = document.getElementById('dashDiscardBody');
+      dBody.innerHTML = '';
+      if (!discardItems.length) {
+        dBody.innerHTML = '<tr><td colspan="5" style="color:var(--muted);">Nessun oggetto marcato come sudicio.</td></tr>';
+      } else {
+        discardItems.slice(0, 8).forEach(i => {
+          const src = getPrimaryPhoto(i);
+          const tr = document.createElement('tr');
+          const tdImg = document.createElement('td');
+          if (src) {
+            const img = document.createElement('img');
+            img.className = 'thumb'; img.src = src; img.alt = i.item_type || 'Foto';
+            img.addEventListener('click', (ev) => { ev.stopPropagation(); openLightbox(src); });
+            tdImg.appendChild(img);
+          } else tdImg.textContent = '—';
+          tr.appendChild(tdImg);
+          tr.innerHTML += `
+            <td><strong>${esc(i.item_type)}</strong> — ${esc(i.description)}</td>
+            <td>${esc(getEffectiveLocationPath(i))}${i.container_desc ? `<br><span class="badge-cnt">📥 ${esc(i.container_code)} • ${esc(i.container_desc)}</span>` : ''}</td>
+            <td>${i.qty || 1}</td>
+            <td><div style="display:flex;gap:6px;flex-wrap:wrap;"><button class="btn" onclick="editItem(${i.id})">Apri</button><button class="btn btn-danger" onclick="markDiscardedGone(${i.id})">Buttato</button></div></td>`;
+          dBody.appendChild(tr);
+        });
+      }
+
+    function goDiscardFilter() {
+      document.getElementById('fDiscard').checked = true;
+      renderItems(); setView('oggetti');
+    }
     function goCheckFilter() {
       document.getElementById('fCheck').checked = true;
       renderItems(); setView('oggetti');
@@ -477,17 +664,38 @@
       const locOpts = data.locations.map(l => `<option value="${l.id}">${esc(l.full_path)}</option>`).join('');
       document.getElementById('itemLoc').innerHTML = `<option value="">—</option>` + locOpts;
       document.getElementById('fLoc').innerHTML = `<option value="">Tutti i luoghi</option>` + locOpts;
+      document.getElementById('cntLoc').innerHTML = `<option value="">— Nessuna ubicazione —</option>` + locOpts;
       const parents = data.locations.filter(l => l.level < 4);
       document.getElementById('locParent').innerHTML = `<option value="">Livello 1 (Radice)</option>` +
         parents.map(l => `<option value="${l.id}">L${l.level}: ${esc(l.full_path)}</option>`).join('');
+
+      const cntOpts = data.containers.map(c => `<option value="${c.id}">${esc(c.code)} — ${esc(c.description)} (${esc(c.location_path)})</option>`).join('');
+      document.getElementById('itemContainer').innerHTML = `<option value="">— Nessun contenitore (sfuso) —</option>` + cntOpts;
+      document.getElementById('fCnt').innerHTML = `<option value="">Tutti i contenitori</option><option value="__none">Solo sfusi (senza contenitore)</option>` + cntOpts;
+      document.getElementById('cntLogFilter').innerHTML = `<option value="">Tutti i contenitori</option>` + cntOpts;
+    }
+
+    function onItemContainerChange() {
+      const cntId = Number(document.getElementById('itemContainer').value);
+      if (!cntId) return;
+      const c = data.containers.find(x => x.id === cntId);
+      if (c && c.location_id) {
+        document.getElementById('itemLoc').value = String(c.location_id);
+      }
+    }
+
+    function onItemLocationChange() {
+      // Mantiene coerente la scelta manuale del luogo
     }
 
     function renderItems() {
       const q = document.getElementById('q').value.trim().toLowerCase();
       const catId = document.getElementById('fCat').value;
       const locId = document.getElementById('fLoc').value;
+      const cntId = document.getElementById('fCnt').value;
       const expFilter = document.getElementById('fExp').value;
       const onlyCheck = document.getElementById('fCheck').checked;
+      const onlyDiscard = document.getElementById('fDiscard').checked;
       const todayIso = new Date().toISOString().slice(0, 10);
 
       const tags = [...new Set(data.items.flatMap(i => i.tags || []))].sort();
@@ -504,8 +712,15 @@
 
       const rows = data.items.filter(i => {
         if (onlyCheck && !i.needs_check) return false;
+        if (onlyDiscard && !i.to_discard) return false;
         if (catId && String(i.category_id) !== catId) return false;
-        if (locId && String(i.location_id) !== locId) return false;
+        if (locId) {
+          const c = i.container_id ? data.containers.find(x => x.id === i.container_id) : null;
+          const effLoc = c && c.location_id ? String(c.location_id) : String(i.location_id || '');
+          if (effLoc !== locId) return false;
+        }
+        if (cntId === '__none' && i.container_id) return false;
+        if (cntId && cntId !== '__none' && String(i.container_id) !== cntId) return false;
         if (activeTag && !(i.tags || []).includes(activeTag)) return false;
         const st = expiryStatus(i.expiry_date);
         if (expFilter === 'expired' && st !== 'expired') return false;
@@ -515,7 +730,8 @@
         if (!q) return true;
         return [
           i.item_type, i.description, i.notes, i.action_text, i.category_name,
-          i.location_path, i.barcode, i.internal_barcode, i.receipt_ref, ...(i.tags||[])
+          getEffectiveLocationPath(i), i.container_code, i.container_desc,
+          i.barcode, i.internal_barcode, i.receipt_ref, ...(i.tags||[])
         ].join(' ').toLowerCase().includes(q);
       });
 
@@ -531,18 +747,23 @@
         const st = expiryStatus(i.expiry_date);
         const expBadge = st === 'expired' ? '<span class="badge-exp">Scaduto</span> ' : (st === 'soon30' ? '<span class="badge-soon">≤30gg</span> ' : '');
         const atts = (i.attachments || []).map(a => `<a href="${esc(a.url)}" target="_blank" rel="noopener">📎 ${esc(a.label || 'Doc')}</a>`).join('<br>');
+
         const tr = document.createElement('tr');
         const tdImg = document.createElement('td');
         if (src) {
           const img = document.createElement('img');
           img.className = 'thumb'; img.src = src;
-          img.onclick = () => openLightbox(src);
+          img.addEventListener('click', (ev) => { ev.stopPropagation(); openLightbox(src); });
           tdImg.appendChild(img);
         } else tdImg.textContent = '—';
         tr.appendChild(tdImg);
+
         tr.innerHTML += `
           <td><span style="font-size:.8rem;color:var(--muted);">${esc(dt)}</span></td>
-          <td>${esc(i.location_path || '')}</td>
+          <td>
+            ${esc(getEffectiveLocationPath(i))}
+            ${i.container_id ? `<br><span class="badge-cnt" style="cursor:pointer;" onclick="inspectContainer(${i.container_id})">📥 ${esc(i.container_code)} • ${esc(i.container_desc)}</span>` : ''}
+          </td>
           <td><strong>${esc(i.item_type)}</strong><br><span style="color:var(--muted)">${esc(i.description)}</span></td>
           <td>${esc(i.category_name || '')}</td>
           <td>${i.qty || 1}</td>
@@ -552,7 +773,7 @@
             ${i.receipt_ref ? `<br><span style="font-size:.76rem;color:var(--muted);">${esc(i.receipt_ref)}</span>` : ''}
           </td>
           <td>
-            ${i.needs_check ? '<span class="badge-check">Azione</span> ' : 'OK'}
+            ${i.to_discard ? '<span class="badge-trash">Sudicio</span> ' : ''}${i.needs_check ? '<span class="badge-check">Azione</span> ' : (!i.to_discard ? 'OK' : '')}
             ${i.action_text ? `<div style="font-size:.82rem;">${esc(i.action_text)}</div>` : ''}
           </td>
           <td style="font-size:.78rem;">
@@ -568,6 +789,253 @@
       });
     }
 
+    // --- CONTENITORI ---
+    function inspectContainer(id) {
+      setView('contenitori');
+      setContainerTab('inspect');
+      document.getElementById('cntSearch').value = '';
+      populateContainerInspector(id);
+    }
+
+    function populateContainerInspector(selectedId = null) {
+      const q = (document.getElementById('cntSearch')?.value || '').trim().toLowerCase();
+      const sel = document.getElementById('cntInspectSelect');
+      const prev = selectedId || Number(sel.value) || (data.containers[0]?.id || 0);
+      const filtered = data.containers.filter(c => {
+        if (!q) return true;
+        return [c.code, c.description, c.container_type, c.location_path, c.notes].join(' ').toLowerCase().includes(q);
+      });
+      sel.innerHTML = filtered.map(c =>
+        `<option value="${c.id}">${esc(c.code)} — ${esc(c.description)} [${esc(c.container_type || 'Contenitore')}] • ${esc(c.location_path)} (${c.item_count} ogg.)</option>`
+      ).join('') || '<option value="">Nessun contenitore trovato</option>';
+      if (filtered.some(c => c.id === prev)) sel.value = String(prev);
+      renderContainerInspector();
+    }
+
+    function renderContainerInspector() {
+      const box = document.getElementById('cntInspectorBody');
+      const id = Number(document.getElementById('cntInspectSelect').value);
+      const c = data.containers.find(x => x.id === id);
+      if (!c) {
+        box.innerHTML = '<p style="color:var(--muted);">Seleziona o crea un contenitore per vederne il contenuto.</p>';
+        return;
+      }
+      const contained = data.items.filter(i => i.container_id === c.id);
+      const cLogs = data.container_logs.filter(l => l.container_id === c.id);
+
+      box.innerHTML = `
+        <div class="cnt-hero">
+          ${c.image_data ? `<img src="${c.image_data}" onclick="openLightbox('${c.image_data}')" alt="${esc(c.description)}" />` : ''}
+          <div style="flex:1;min-width:220px;">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span class="badge-cnt">${esc(c.code)}</span>
+              <strong>${esc(c.description)}</strong>
+              <span style="color:var(--muted);">(${esc(c.container_type || 'N/D')})</span>
+            </div>
+            <div style="margin-top:6px;font-size:.9rem;">📍 <strong>Ubicazione attuale:</strong> ${esc(c.location_path)}</div>
+            ${c.notes ? `<div style="margin-top:4px;font-size:.85rem;color:var(--muted);">${esc(c.notes)}</div>` : ''}
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn" onclick="editContainer(${c.id})">✏️ Modifica / Sposta contenitore</button>
+            <button class="btn btn-primary" onclick="openFormInContainer(${c.id})">+ Aggiungi oggetto qui</button>
+          </div>
+        </div>
+
+        <h4 style="margin:10px 0 8px;">Contenuto sintetico (${contained.length} oggetti)</h4>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Foto</th>
+                <th>Codice</th>
+                <th>Oggetto &amp; Descrizione</th>
+                <th>Classificazione</th>
+                <th>Qtà</th>
+                <th>Stato / Scadenza</th>
+                <th>Azioni</th>
+              </tr>
+            </thead>
+            <tbody id="cntItemsMiniBody"></tbody>
+          </table>
+        </div>
+
+        <h4 style="margin:18px 0 8px;">Storico spostamenti di questo contenitore (${cLogs.length})</h4>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Data / Ora</th><th>Da Luogo</th><th>A Luogo</th><th>Note</th></tr></thead>
+            <tbody>
+              ${cLogs.map(l => `
+                <tr>
+                  <td>${new Date(l.moved_at).toLocaleString('it-IT')}</td>
+                  <td>${esc(l.from_location_path)}</td>
+                  <td><strong>${esc(l.to_location_path)}</strong></td>
+                  <td>${esc(l.note)}</td>
+                </tr>
+              `).join('') || '<tr><td colspan="4" style="color:var(--muted);">Nessuno spostamento registrato.</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+      `;
+
+      const miniBody = document.getElementById('cntItemsMiniBody');
+      if (!contained.length) {
+        miniBody.innerHTML = '<tr><td colspan="7" style="color:var(--muted);">Contenitore vuoto.</td></tr>';
+        return;
+      }
+      contained.forEach(i => {
+        const src = getPrimaryPhoto(i);
+        const st = expiryStatus(i.expiry_date);
+        const expBadge = st === 'expired' ? '<span class="badge-exp">Scaduto</span> ' : (st === 'soon30' ? '<span class="badge-soon">≤30gg</span> ' : '');
+        const tr = document.createElement('tr');
+        const tdImg = document.createElement('td');
+        if (src) {
+          const img = document.createElement('img');
+          img.className = 'thumb'; img.src = src;
+          img.addEventListener('click', (ev) => { ev.stopPropagation(); openLightbox(src); });
+          tdImg.appendChild(img);
+        } else tdImg.textContent = '—';
+        tr.appendChild(tdImg);
+        tr.innerHTML += `
+          <td><span style="font-size:.8rem;color:var(--muted);">${esc(i.code)}</span></td>
+          <td><strong>${esc(i.item_type)}</strong> — <span style="color:var(--muted);">${esc(i.description)}</span></td>
+          <td>${esc(i.category_name || '')}</td>
+          <td>${i.qty || 1}</td>
+          <td>
+            ${i.needs_check ? '<span class="badge-check">Azione</span> ' : ''}
+            ${i.expiry_date ? `${expBadge}${esc(i.expiry_date)}` : (!i.needs_check ? 'OK' : '')}
+          </td>
+          <td><button class="btn btn-primary" onclick="editItem(${i.id})">Modifica oggetto</button></td>
+        `;
+        miniBody.appendChild(tr);
+      });
+    }
+
+    function openFormInContainer(containerId) {
+      openForm();
+      document.getElementById('itemContainer').value = String(containerId);
+      onItemContainerChange();
+    }
+
+    async function handleContainerImage(ev) {
+      const f = ev.target.files?.[0];
+      if (!f) return;
+      cntImageData = await compressFile(f);
+      renderContainerImagePreview();
+    }
+
+    function renderContainerImagePreview() {
+      const box = document.getElementById('cntImagePreview');
+      if (!cntImageData) { box.innerHTML = ''; return; }
+      box.innerHTML = `
+        <div style="display:flex;align-items:center;gap:10px;">
+          <img class="thumb" src="${cntImageData}" onclick="openLightbox('${cntImageData}')" />
+          <button type="button" class="btn btn-danger" onclick="cntImageData=null;renderContainerImagePreview();">Rimuovi foto</button>
+        </div>`;
+    }
+
+    function resetContainerForm() {
+      document.getElementById('cntForm').reset();
+      document.getElementById('cntId').value = '';
+      document.getElementById('cntFormTitle').textContent = 'Nuovo Contenitore';
+      cntImageData = null;
+      renderContainerImagePreview();
+    }
+
+    function editContainer(id) {
+      const c = data.containers.find(x => x.id === id);
+      if (!c) return;
+      setView('contenitori');
+      setContainerTab('manage');
+      document.getElementById('cntFormTitle').textContent = `Modifica Contenitore ${c.code}`;
+      document.getElementById('cntId').value = c.id;
+      document.getElementById('cntDesc').value = c.description;
+      document.getElementById('cntType').value = c.container_type || '';
+      document.getElementById('cntLoc').value = c.location_id || '';
+      document.getElementById('cntMoveNote').value = '';
+      document.getElementById('cntNotes').value = c.notes || '';
+      cntImageData = c.image_data || null;
+      renderContainerImagePreview();
+    }
+
+    async function saveContainer(e) {
+      e.preventDefault();
+      const btn = document.getElementById('saveCntBtn');
+      btn.disabled = true; clearBanner();
+      try {
+        const id = document.getElementById('cntId').value;
+        const payload = {
+          description: document.getElementById('cntDesc').value,
+          container_type: document.getElementById('cntType').value,
+          location_id: document.getElementById('cntLoc').value || null,
+          move_note: document.getElementById('cntMoveNote').value,
+          notes: document.getElementById('cntNotes').value,
+          image_data: cntImageData
+        };
+        await api(id ? `/api/containers/${id}` : '/api/containers', { method: id ? 'PUT' : 'POST', body: JSON.stringify(payload) });
+        resetContainerForm();
+        await loadAll();
+        showBanner('Contenitore salvato.', 'ok');
+      } catch (err) { showBanner(err.message, 'err'); }
+      finally { btn.disabled = false; }
+    }
+
+    async function delContainer(id) {
+      if (!confirm('Eliminare contenitore?')) return;
+      try {
+        await api(`/api/containers/${id}`, { method: 'DELETE' });
+        await loadAll();
+        showBanner('Contenitore eliminato.', 'ok');
+      } catch (err) { showBanner(err.message, 'err'); }
+    }
+
+    function renderContainersTable() {
+      const tbody = document.getElementById('cntTableBody');
+      tbody.innerHTML = '';
+      if (!data.containers.length) {
+        tbody.innerHTML = '<tr><td colspan="7" style="color:var(--muted);">Nessun contenitore censito.</td></tr>';
+        return;
+      }
+      data.containers.forEach(c => {
+        const tr = document.createElement('tr');
+        const tdImg = document.createElement('td');
+        if (c.image_data) {
+          const img = document.createElement('img');
+          img.className = 'thumb'; img.src = c.image_data;
+          img.addEventListener('click', (ev) => { ev.stopPropagation(); openLightbox(c.image_data); });
+          tdImg.appendChild(img);
+        } else tdImg.textContent = '—';
+        tr.appendChild(tdImg);
+        tr.innerHTML += `
+          <td><strong>${esc(c.code)}</strong></td>
+          <td>${esc(c.description)}${c.notes ? `<br><span style="font-size:.78rem;color:var(--muted);">${esc(c.notes)}</span>` : ''}</td>
+          <td>${esc(c.container_type || '—')}</td>
+          <td>${esc(c.location_path)}</td>
+          <td><span class="badge-cnt">${c.item_count}</span></td>
+          <td style="white-space:nowrap;">
+            <button class="btn" onclick="inspectContainer(${c.id})">Contenuto</button>
+            <button class="btn" onclick="editContainer(${c.id})">Modifica</button>
+            <button class="btn btn-danger" onclick="delContainer(${c.id})">Elimina</button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function renderContainerLogs() {
+      const filterId = Number(document.getElementById('cntLogFilter')?.value || 0);
+      const rows = filterId ? data.container_logs.filter(l => l.container_id === filterId) : data.container_logs;
+      document.getElementById('cntLogsBody').innerHTML = rows.map(l => `
+        <tr>
+          <td>${new Date(l.moved_at).toLocaleString('it-IT')}</td>
+          <td><span class="badge-cnt">${esc(l.container_code)}</span> ${esc(l.container_desc)}</td>
+          <td>${esc(l.from_location_path)}</td>
+          <td><strong>${esc(l.to_location_path)}</strong></td>
+          <td>${esc(l.note)}</td>
+        </tr>
+      `).join('') || '<tr><td colspan="5" style="color:var(--muted);">Nessun movimento registrato.</td></tr>';
+    }
+
+    // --- ALLEGATI & FOTO OGGETTO ---
     function renderAttachmentsEditor() {
       document.getElementById('attList').innerHTML = formAttachments.map((a, idx) => `
         <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 8px;border:1px solid var(--border);border-radius:8px;margin-bottom:6px;">
@@ -640,7 +1108,7 @@
         card.className = 'photo-card ' + (p.is_primary ? 'primary' : '');
         const img = document.createElement('img');
         img.src = p.data;
-        img.onclick = () => openLightbox(p.data);
+        img.addEventListener('click', (ev) => { ev.stopPropagation(); openLightbox(p.data); });
         card.appendChild(img);
         const bar = document.createElement('div');
         bar.style.cssText = 'display:flex;justify-content:space-between;gap:4px;margin-top:6px;';
@@ -673,6 +1141,7 @@
       document.getElementById('formTitle').textContent = 'Modifica ' + i.item_type;
       document.getElementById('itemId').value = i.id;
       document.getElementById('itemLoc').value = i.location_id || '';
+      document.getElementById('itemContainer').value = i.container_id || '';
       document.getElementById('itemType').value = i.item_type;
       document.getElementById('itemDesc').value = i.description;
       document.getElementById('itemCat').value = i.category_id || '';
@@ -682,6 +1151,7 @@
       document.getElementById('itemCreatedAt').value = i.created_at ? new Date(i.created_at).toLocaleString('it-IT') : '';
       document.getElementById('itemCheckDate').value = i.check_date || '';
       document.getElementById('itemNeedsCheck').checked = Boolean(i.needs_check);
+      document.getElementById('itemToDiscard').checked = Boolean(i.to_discard);
       document.getElementById('itemActionText').value = i.action_text || '';
       document.getElementById('itemExpiryDate').value = i.expiry_date || '';
       document.getElementById('itemWarrantyUntil').value = i.warranty_until || '';
@@ -704,6 +1174,7 @@
         const id = document.getElementById('itemId').value;
         const payload = {
           location_id: document.getElementById('itemLoc').value || null,
+          container_id: document.getElementById('itemContainer').value || null,
           item_type: document.getElementById('itemType').value,
           description: document.getElementById('itemDesc').value,
           category_id: document.getElementById('itemCat').value || null,
@@ -712,6 +1183,7 @@
           tags: document.getElementById('itemTags').value.split(',').map(s => s.trim()).filter(Boolean),
           check_date: document.getElementById('itemCheckDate').value || null,
           needs_check: document.getElementById('itemNeedsCheck').checked,
+          to_discard: document.getElementById('itemToDiscard').checked,
           action_text: document.getElementById('itemActionText').value,
           expiry_date: document.getElementById('itemExpiryDate').value || null,
           warranty_until: document.getElementById('itemWarrantyUntil').value || null,
@@ -790,7 +1262,7 @@
       downloadFile(`catalogo-backup-${new Date().toISOString().slice(0,10)}.json`, JSON.stringify(data, null, 2), 'application/json');
     }
     function exportCsv() {
-      const cols = ['code','item_type','description','category_name','location_path','qty','expiry_date','warranty_until','receipt_ref','barcode','needs_check','action_text','notes'];
+      const cols = ['code','item_type','description','category_name','location_path','container_code','container_desc','qty','expiry_date','warranty_until','receipt_ref','barcode','needs_check','to_discard','action_text','notes'];
       const escCsv = v => `"${String(v ?? '').replace(/"/g,'""')}"`;
       const lines = [cols.join(','), ...data.items.map(i => cols.map(c => escCsv(i[c])).join(','))];
       downloadFile(`catalogo-oggetti-${new Date().toISOString().slice(0,10)}.csv`, lines.join('\n'), 'text/csv;charset=utf-8');
