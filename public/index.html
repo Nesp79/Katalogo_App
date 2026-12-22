@@ -881,14 +881,6 @@
         box.innerHTML = '<p style="color:var(--muted);">Seleziona o crea un contenitore per vederne il contenuto.</p>';
         return;
       }
-      const heroImg = box.querySelector('.cnt-hero-img');
-      if (heroImg) {
-        heroImg.addEventListener('click', (ev) => {
-          ev.stopPropagation();
-          openLightbox(c.image_data);
-        });
-      }
-
       const contained = data.items.filter(i => i.container_id === c.id);
       const cLogs = data.container_logs.filter(l => l.container_id === c.id);
 
@@ -945,6 +937,16 @@
           </table>
         </div>
       `;
+
+      const heroImg = box.querySelector('.cnt-hero-img');
+      if (heroImg) {
+        heroImg.style.cursor = 'pointer';
+        heroImg.addEventListener('click', (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          openLightbox(c.image_data);
+        });
+      }
 
       const miniBody = document.getElementById('cntItemsMiniBody');
       if (!contained.length) {
