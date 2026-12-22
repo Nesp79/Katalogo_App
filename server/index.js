@@ -500,10 +500,10 @@ app.post('/api/items', async (req, res) => {
             expiry_date || null,
             warranty_until || null,
             String(receipt_ref || '').trim(),
-            JSON.stringify(normAttachments || []),
+            toJsonbParam(normAttachments),
             String(barcode || '').trim(),
             String(internal_barcode || '').trim(),
-            JSON.stringify(normPhotos || []),
+            toJsonbParam(normPhotos),
             primaryPhoto ? primaryPhoto.data : null
           ]
         );
@@ -566,10 +566,10 @@ app.put('/api/items/:id', async (req, res) => {
         expiry_date || null,
         warranty_until || null,
         String(receipt_ref || '').trim(),
-        JSON.stringify(normAttachments || []),
+        toJsonbParam(normAttachments),
         String(barcode || '').trim(),
         String(internal_barcode || '').trim(),
-        JSON.stringify(normPhotos || []),
+        toJsonbParam(normPhotos),
         primaryPhoto ? primaryPhoto.data : null,
         id
       ]
@@ -616,8 +616,8 @@ app.post('/api/items/:id/duplicate', async (req, res) => {
       [
         code, s.item_type, `${s.description} (copia)`, s.notes, s.qty, s.category_id, s.location_id, s.container_id,
         s.needs_check, s.to_discard, s.action_text, s.check_date, s.expiry_date, s.warranty_until,
-        s.receipt_ref, JSON.stringify(s.attachments || []), s.barcode, s.internal_barcode,
-        JSON.stringify(s.photos || []), s.image_data
+        s.receipt_ref, toJsonbParam(s.attachments), s.barcode, s.internal_barcode,
+        toJsonbParam(s.photos), s.image_data
       ]
     );
     const dup = rows[0];
