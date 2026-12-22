@@ -499,9 +499,9 @@ app.post('/api/items', async (req, res) => {
             receipt_ref, attachments, barcode, internal_barcode, photos, image_data
           ) VALUES (
             $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,
-            CASE WHEN $15 IS NULL OR btrim($15) = '' THEN '[]'::jsonb ELSE $15::jsonb END,
+            CASE WHEN $15::text IS NULL OR btrim($15::text) = '' THEN '[]'::jsonb ELSE ($15::text)::jsonb END,
             $16,$17,$18,
-            CASE WHEN $19 IS NULL OR btrim($19) = '' THEN '[]'::jsonb ELSE $19::jsonb END,
+            CASE WHEN $19::text IS NULL OR btrim($19::text) = '' THEN '[]'::jsonb ELSE ($19::text)::jsonb END,
             $20
           )
           RETURNING *`,
@@ -573,9 +573,9 @@ app.put('/api/items/:id', async (req, res) => {
         item_type=$1, description=$2, notes=$3, qty=$4, category_id=$5, location_id=$6, container_id=$7,
         needs_check=$8, to_discard=$9, action_text=$10, check_date=$11, expiry_date=$12, warranty_until=$13,
         receipt_ref=$14,
-        attachments=CASE WHEN $15 IS NULL OR btrim($15) = '' THEN '[]'::jsonb ELSE $15::jsonb END,
+        attachments=CASE WHEN $15::text IS NULL OR btrim($15::text) = '' THEN '[]'::jsonb ELSE ($15::text)::jsonb END,
         barcode=$16, internal_barcode=$17,
-        photos=CASE WHEN $18 IS NULL OR btrim($18) = '' THEN '[]'::jsonb ELSE $18::jsonb END,
+        photos=CASE WHEN $18::text IS NULL OR btrim($18::text) = '' THEN '[]'::jsonb ELSE ($18::text)::jsonb END,
         image_data=$19
        WHERE id=$20 RETURNING *`,
       [
@@ -638,7 +638,13 @@ app.post('/api/items/:id/duplicate', async (req, res) => {
         code, item_type, description, notes, qty, category_id, location_id, container_id,
         needs_check, action_text, check_date, expiry_date, warranty_until,
         receipt_ref, attachments, barcode, internal_barcode, photos, image_data
-      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15::jsonb,$16,$17,$18::jsonb,$19)
+      ) VALUES (
+        $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,
+        CASE WHEN $15::text IS NULL OR btrim($15::text) = '' THEN '[]'::jsonb ELSE ($15::text)::jsonb END,
+        $16,$17,
+        CASE WHEN $18::text IS NULL OR btrim($18::text) = '' THEN '[]'::jsonb ELSE ($18::text)::jsonb END,
+        $19
+      )
       RETURNING *`,
       [
         code, s.item_type, `${s.description} (copia)`, s.notes, s.qty, s.category_id, s.location_id, s.container_id,
