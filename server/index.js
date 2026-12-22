@@ -500,10 +500,10 @@ app.post('/api/items', async (req, res) => {
             expiry_date || null,
             warranty_until || null,
             String(receipt_ref || '').trim(),
-            JSON.stringify(normAttachments),
+            JSON.stringify(normAttachments || []),
             String(barcode || '').trim(),
             String(internal_barcode || '').trim(),
-            JSON.stringify(normPhotos),
+            JSON.stringify(normPhotos || []),
             primaryPhoto ? primaryPhoto.data : null
           ]
         );
@@ -566,10 +566,10 @@ app.put('/api/items/:id', async (req, res) => {
         expiry_date || null,
         warranty_until || null,
         String(receipt_ref || '').trim(),
-        JSON.stringify(normAttachments),
+        JSON.stringify(normAttachments || []),
         String(barcode || '').trim(),
         String(internal_barcode || '').trim(),
-        JSON.stringify(normPhotos),
+        JSON.stringify(normPhotos || []),
         primaryPhoto ? primaryPhoto.data : null,
         id
       ]
