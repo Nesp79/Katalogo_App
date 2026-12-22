@@ -480,9 +480,9 @@ app.post('/api/items', async (req, res) => {
         const { rows } = await client.query(
           `INSERT INTO items (
             code, item_type, description, notes, qty, category_id, location_id, container_id,
-            needs_check, action_text, check_date, expiry_date, warranty_until,
+            needs_check, to_discard, action_text, check_date, expiry_date, warranty_until,
             receipt_ref, attachments, barcode, internal_barcode, photos, image_data
-          ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15::jsonb,$16,$17,$18::jsonb,$19)
+          ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15::jsonb,$16,$17,$18,$19::jsonb,$20)
           RETURNING *`,
           [
             code,
